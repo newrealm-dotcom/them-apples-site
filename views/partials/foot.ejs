@@ -14,25 +14,35 @@
   </div>
 </section>
 <footer class="site-footer">
-  <div class="wrap footer-grid">
-    <div>
-      <img src="/static/img/logo-small.png" alt="How You Like Them Apples" width="80" height="80">
-      <p>Apple recipes with attitude. Tested in a real kitchen, eaten by real people.</p>
-    </div>
-    <div>
-      <h3>Explore</h3>
-      <a href="/recipes">All recipes</a><a href="/blog">Blog</a><a href="/our-faves">Our Faves</a>
-    </div>
-    <div>
-      <h3>Members</h3>
-      <a href="/profile">My Orchard</a><a href="/recipes/new">Share a recipe</a><a href="/login?intent=join">Join free</a><a href="/feed.xml">RSS feed</a>
-    </div>
-    <div>
-      <h3>The fine print</h3>
-      <a href="/about#contact">Contact us</a><a href="/terms">Terms</a><a href="/policy">Privacy</a>
-    </div>
+  <div class="footer-hero">
+    <img src="/static/img/apple-footer.webp" alt="Cartoon apple mascots with an apple loaf, apple muffins, cinnamon sticks and apple blossoms" width="2172" height="724" loading="lazy" decoding="async">
   </div>
-  <div class="wrap footer-bottom">© <%= new Date().getFullYear() %> How You Like Them Apples. All rights reserved.</div>
+  <nav class="footer-nav" aria-label="Footer">
+    <ul class="footer-links">
+      <li><a href="/recipes">All recipes</a></li>
+      <li><a href="/blog">Blog</a></li>
+      <li><a href="/our-faves">Our Faves</a></li>
+      <li><a href="/profile">My Orchard</a></li>
+      <li><a href="/recipes/new">Share a recipe</a></li>
+      <li><a href="/login?intent=join">Join free</a></li>
+    </ul>
+    <ul class="footer-links footer-links-legal">
+      <li><a href="/terms">Terms</a></li>
+      <li><a href="/policy">Privacy</a></li>
+    </ul>
+  </nav>
+  <div class="footer-callouts">
+    <p>Questions &amp; ideas: <a href="/about#contact">Contact us</a></p>
+    <p>Got an apple win? <a href="/recipes/new">Share a recipe</a></p>
+    <p><a href="/feed.xml">RSS feed</a></p>
+  </div>
+  <div class="footer-brand">
+    <a href="/" class="footer-logo"><img src="/static/img/logo-small.png" alt="How You Like Them Apples" width="130" height="130" loading="lazy"></a>
+    <p class="footer-name">How You Like Them Apples</p>
+    <p class="footer-tagline">Apple recipes with attitude. Tested in a real kitchen, eaten by real people.</p>
+    <p class="footer-copy">&copy; <%= new Date().getFullYear() %> How You Like Them Apples. All rights reserved.</p>
+  </div>
+  <a href="#" class="footer-top" aria-label="Back to top" onclick="window.scrollTo({top:0});return false;"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
 </footer>
 <script src="/static/js/app.js" defer></script>
 </body>
