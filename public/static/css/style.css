@@ -118,7 +118,7 @@ html.header-scrolled .site-header + * { border-top-width: var(--hdr-shrink); }
 .btn-small { padding: 7px 16px; font-size: .85rem; }
 .top-sign-in { color: var(--text); font-size: .82rem; font-weight: 900; text-decoration: none; text-transform: uppercase; white-space: nowrap; }
 .top-sign-in:hover, .top-sign-in:focus-visible { color: var(--red); text-decoration: underline; text-underline-offset: 4px; }
-.profile-menu { display: inline-flex; align-items: center; gap: .55rem; border: 2.5px solid var(--text); border-radius: 14px; background: var(--surface); padding: .3rem .7rem .3rem .3rem; }
+.profile-menu { display: inline-flex; align-items: center; gap: .55rem; border: 2.5px solid var(--text); border-radius: 14px; background: var(--surface); padding: .3rem .7rem .3rem .3rem; box-shadow: 3px 3px 0 var(--text); }
 .avatar-link { width: 38px; height: 38px; border-radius: 50%; background: var(--red); color: #fff; display: grid; place-items: center; font-weight: 900; text-decoration: none; border: 2px solid var(--text); flex-shrink: 0; }
 .profile-chip-meta { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; line-height: 1.15; }
 .profile-chip-name { font-size: .8rem; font-weight: 900; color: var(--text); text-decoration: none; }
@@ -148,7 +148,7 @@ html.header-scrolled .site-header + * { border-top-width: var(--hdr-shrink); }
   .top-nav { display: none; }
   .mobile-nav { display: block; }
   .top-end .top-add-recipe, .profile-chip-meta { display: none; }
-  .profile-menu { border: 0; padding: 0; background: none; }
+  .profile-menu { border: 0; padding: 0; background: none; box-shadow: none; }
   .brand img { width: 92px; }
   html.header-scrolled .brand img { width: 60px; }
   :root { --hdr-shrink: 32px; }
