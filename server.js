@@ -86,6 +86,7 @@ app.use(async (req, res, next) => {
   res.locals.user = req.user;
   res.locals.csrf = req.session.csrf;
   res.locals.path = req.path;
+  res.locals.turnstileSiteKey = process.env.TURNSTILE_SITE_KEY || '';
   res.locals.hasAccount = /(?:^|;\s*)ha=1/.test(req.headers.cookie || '');
   res.locals.categories = CATEGORIES;
   res.locals.blogCategories = BLOG_CATEGORIES;
@@ -482,9 +483,29 @@ function parseGroups(text, isIngredients) {
 }
 
 // ---------- newsletter + contact ----------
+// Cloudflare Turnstile: only enforced once TURNSTILE_SECRET_KEY is set
+async function turnstileOk(req) {
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+  if (!secret) return true;
+  const token = String(req.body['cf-turnstile-response'] || '');
+  if (!token) return false;
+  try {
+    const body = new URLSearchParams({ secret, response: token });
+    const ip = req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    if (ip) body.set('remoteip', ip);
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body, signal: AbortSignal.timeout(8000) });
+    const data = await r.json();
+    return data.success === true;
+  } catch (e) {
+    console.error('turnstile verify failed', e);
+    return false;
+  }
+}
+
 app.post('/subscribe', async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   if (!EMAIL_RE.test(email)) flash(req, 'err', 'That email doesn’t look right.');
+  else if (!(await turnstileOk(req))) flash(req, 'err', 'Please finish the quick “are you human” check and try again.');
   else {
     await run('INSERT INTO subscribers (email, source) VALUES (?, ?) ON CONFLICT DO NOTHING', email, 'footer');
     flash(req, 'ok', 'You’re on the list. Fresh picks are headed your way.');
