@@ -79,6 +79,9 @@ html.header-scrolled .site-header { background: var(--bg); }
   /* homepage + main listing pages: full width with 50px side padding */
   body.is-wide .wrap { width: 100%; max-width: none; padding-left: 50px; padding-right: 50px; box-sizing: border-box; }
   body.is-wide .wrap.prose { max-width: none; }
+  /* blog archive: wider side margins */
+  body.is-wide .wrap.blog-index { padding-left: 120px; padding-right: 120px; }
+  body.is-wide .blog-index .blog-archive-hero h1 { font-size: clamp(2.6rem, calc(7.2vw - 30px), 5.2rem); }
 }
 .top-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; padding: .5rem 0; }
 /* logo: both marks share one cell and cross-fade while they shrink (no instant swap) */
