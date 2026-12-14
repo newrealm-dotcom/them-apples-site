@@ -356,10 +356,10 @@ input, select, textarea { font: inherit; color: var(--text); background: var(--s
 /* ---------- admin ---------- */
 .admin { padding: 32px 0 64px; }
 .admin-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.admin-nav { display: flex; gap: 6px; overflow-x: auto; padding: 8px; margin: 8px 0 20px; background: var(--surface); border: 2px solid var(--line); border-radius: 999px; scrollbar-width: thin; }
-.admin-nav a { white-space: nowrap; padding: 6px 14px; border-radius: 999px; text-decoration: none; color: var(--text); font-weight: 700; font-size: .92rem; }
+.admin-nav { display: flex; align-items: center; gap: .35rem; overflow-x: auto; padding: calc(.8rem + 10px) 0; margin: 8px 0 1.6rem; background: none; border: 0; border-top: 3px solid var(--line); border-bottom: 3px solid var(--line); border-radius: 0; scrollbar-width: thin; }
+.admin-nav a { white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .9rem; border: 2.5px solid transparent; border-radius: 999px; text-decoration: none; color: var(--text); font-weight: 800; font-size: .92rem; text-transform: uppercase; letter-spacing: .03em; }
 .admin-nav a:hover { background: var(--cream-2); color: var(--brown); }
-.admin-nav a.active { background: var(--red); color: #fff; }
+.admin-nav a.active { background: var(--red); color: #fff; border-color: var(--line); }
 .admin-badge { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--gold); color: var(--brown); font-size: .75rem; font-weight: 800; text-align: center; }
 .admin-alerts { display: grid; gap: 8px; margin-bottom: 20px; }
 .admin-alert { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0; flex-wrap: wrap; }
