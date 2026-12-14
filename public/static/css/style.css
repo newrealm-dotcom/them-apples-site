@@ -16,7 +16,7 @@
   --shadow: 0 2px 0 var(--brown), 0 8px 20px rgba(68, 20, 1, .12);
   --radius: 18px;
   --font: 'Nunito', system-ui, sans-serif;
-  --script: 'Lobster', cursive;
+  --script: 'Fraunces', Georgia, serif;
   --slab: 'Rye', Georgia, serif;
 }
 [data-theme="dark"] {
@@ -34,7 +34,7 @@ a { color: var(--red-dark); font-weight: 700; }
 [data-theme="dark"] a { color: var(--orange); }
 img, svg { max-width: 100%; }
 h1, h2, h3 { line-height: 1.2; margin: 0 0 .5em; }
-h1, h2 { font-family: var(--script); font-weight: 400; letter-spacing: .3px; }
+h1, h2 { font-family: var(--script); font-weight: 650; letter-spacing: -.01em; font-optical-sizing: auto; font-variation-settings: 'SOFT' 100, 'WONK' 0; }
 h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); }
 h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
 .wrap { width: min(1180px, 92vw); margin: 0 auto; }
@@ -364,7 +364,7 @@ button[disabled] { opacity: .45; cursor: not-allowed; }
 .about-image { position: sticky; top: 6rem; width: 100%; }
 .about-image img, .about-image-placeholder { display: block; width: 100%; max-width: 520px; margin-inline: auto; aspect-ratio: 4 / 5; object-fit: cover; border: 3px solid var(--brown); border-radius: var(--radius); box-shadow: var(--shadow); }
 .about-image-placeholder { display: grid; place-content: center; gap: 6px; text-align: center; background: repeating-linear-gradient(45deg, var(--cream-2), var(--cream-2) 14px, var(--surface) 14px, var(--surface) 28px); color: var(--muted); border-style: dashed; }
-.about-image-placeholder span { font: 1.6rem var(--script); color: var(--text); }
+.about-image-placeholder span { font: 650 1.6rem var(--script); font-variation-settings: 'SOFT' 100; color: var(--text); }
 @media (max-width: 960px) {
   .about { grid-template-columns: 1fr; }
   .about-image { position: relative; top: auto; order: -1; }
