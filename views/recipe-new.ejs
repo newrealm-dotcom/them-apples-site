@@ -1,55 +1,170 @@
 <%- include('partials/head') %>
-<% var edit = typeof edit !== 'undefined' ? edit : null; %>
+<%
+  var s = state || {};
+  var err = function (k) { return errors && errors[k]; };
+  var diffs = [['1', 'Easy'], ['2', 'Medium'], ['3', 'Hard']];
+  var sections = [['basics', 'Basics'], ['details', 'Details'], ['media', 'Photos'], ['equipment', 'Equipment'], ['ingredients', 'Ingredients'], ['steps', 'Steps'], ['adapted', 'Adapted from']];
+  var isPublished = edit && edit.status === 'published';
+  var draftKey = 'tya-recipe-draft:' + (edit ? edit.id : 'new');
+%>
 <section class="wrap narrow section">
-  <% if (edit) { %>
-    <p class="crumbs"><a href="/admin/recipes">← Admin · Recipes</a> · <a href="/recipes/<%= edit.slug %>">View recipe</a></p>
-    <h1>Edit recipe</h1>
-  <% } else if (user && user.isStaff) { %>
-    <p class="crumbs"><a href="/admin/recipes">← Admin · Recipes</a></p>
-    <h1>New recipe</h1>
-    <p class="lead">As an editor, your recipe publishes right away. You can make it members-only from the admin afterwards.</p>
-  <% } else { %>
-  <h1>Share a recipe</h1>
-  <p class="lead">Got a family favorite? Send it in. Our editors give every submission a quick test read before it goes live.</p>
-  <% } %>
-  <% if (error) { %><div class="notice notice-err" role="alert"><%= error %></div><% } %>
-  <form method="post" action="<%= edit ? '/admin/recipes/' + edit.id : '/recipes/new' %>" enctype="multipart/form-data" class="stack">
-    <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <label>Recipe name<input name="title" required maxlength="120" value="<%= form.title || '' %>"></label>
-    <label>Short description<textarea name="description" rows="2" maxlength="400"><%= form.description || '' %></textarea></label>
-    <div class="row">
-      <label>Category<select name="category" required><option value="">Choose…</option>
-        <% categories.forEach(function(c){ %><option value="<%= c.slug %>" <%= form.category === c.slug ? 'selected' : '' %>><%= c.name %></option><% }) %></select></label>
-      <label>Difficulty<select name="difficulty"><option value="1">Easy</option><option value="2" <%= form.difficulty == 2 ? 'selected' : '' %>>Medium</option><option value="3" <%= form.difficulty == 3 ? 'selected' : '' %>>Hard</option></select></label>
-    </div>
-    <div class="row">
-      <label>Serves<input type="number" name="serves" min="1" max="100" value="<%= form.serves || 4 %>"></label>
-      <label>Prep (minutes)<input type="number" name="prep_min" min="0" value="<%= form.prep_min || '' %>"></label>
-      <label>Cook (minutes)<input type="number" name="cook_min" min="0" value="<%= form.cook_min || '' %>"></label>
-    </div>
-    <label>Best apples to use<input name="best_apple" maxlength="80" placeholder="e.g. Granny Smith or Honeycrisp" value="<%= form.best_apple || '' %>"></label>
-    <label>Ingredients <small>One per line. Start a line with “## ” to make a group, like “## Topping”.</small>
-      <textarea name="ingredients" rows="8" required placeholder="## Filling&#10;3 cups sliced apples&#10;1/2 cup brown sugar&#10;1 tsp cinnamon"><%= form.ingredients || '' %></textarea></label>
-    <label>Steps <small>One step per line. “## ” groups work here too.</small>
-      <textarea name="steps" rows="8" required placeholder="Heat the oven to 350°F.&#10;Toss the apples with sugar and cinnamon."><%= form.steps || '' %></textarea></label>
-    <label>Cook’s notes (optional)<textarea name="notes" rows="2" maxlength="1000"><%= form.notes || '' %></textarea></label>
-    <label>Tags <small>Comma separated, like “pie, vegan, holiday”.</small><input name="tags" value="<%= form.tags || '' %>"></label>
-    <label>Photo (optional, JPG, PNG or WebP, up to 4 MB)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+  <div class="page-head">
     <% if (edit) { %>
-      <% if (edit.image) { %><div class="admin-thumb-row"><img src="<%= edit.image %>" alt="" class="admin-thumb-lg"><label class="check"><input type="checkbox" name="removePhoto"> Remove photo</label></div><% } %>
-      <fieldset class="admin-fieldset"><legend>Editor settings</legend>
-        <div class="row">
-          <label>Status<select name="status"><% statuses.forEach(function(st){ %><option value="<%= st %>" <%= (form.status || edit.status) === st ? 'selected' : '' %>><%= st %></option><% }) %></select></label>
-          <label>URL slug<input name="slug" value="<%= form.slug || edit.slug %>" maxlength="80"></label>
-        </div>
-        <label class="check"><input type="checkbox" name="premium" <%= (form.premium == 1 || form.premium === 'on') ? 'checked' : '' %>> Members-only (premium)</label>
-        <label>Adapted from <small>Optional credit</small><input name="adapted_from" maxlength="120" value="<%= form.adapted_from || '' %>"></label>
-        <div><b>Also show in</b> <small class="muted">Extra categories</small>
-          <div class="admin-checks"><% var extras = Array.isArray(form.extra_categories) ? form.extra_categories : String(form.extra_categories || '').split(','); categories.forEach(function(c){ %>
-            <label class="check"><input type="checkbox" name="extra_categories" value="<%= c.slug %>" <%= extras.indexOf(c.slug) > -1 ? 'checked' : '' %>> <%= c.name %></label><% }) %></div></div>
-      </fieldset>
+      <p class="crumbs"><% if (isEditor) { %><a href="/admin/recipes">← Admin · Recipes</a> · <% } %><a href="/recipes/<%= edit.slug %>">View recipe</a></p>
+      <h1>Edit recipe</h1>
+    <% } else { %>
+      <h1>Share a recipe</h1>
     <% } %>
-    <button class="btn btn-red"><%= edit ? 'Save recipe' : (user && user.isStaff ? 'Publish recipe' : 'Submit recipe') %></button>
+    <p class="lead">Add photos, list the ingredients, and walk us through the steps.<%= isEditor ? ' As an editor, you can publish it straight away.' : ' An editor gives it a quick look before it goes live.' %></p>
+  </div>
+
+  <form method="post" action="<%= formAction %>" class="rf" id="recipe-form" novalidate data-draft-key="<%= draftKey %>" data-fresh="<%= Object.keys(errors || {}).length ? '0' : '1' %>">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="gallery_json"><input type="hidden" name="equipment_json"><input type="hidden" name="ingredients_json"><input type="hidden" name="steps_json">
+
+    <nav class="rf-toc" aria-label="Form sections">
+      <% sections.forEach(function (sec, i) { %><a href="#rf-<%= sec[0] %>"><span aria-hidden="true"><%= i + 1 %></span><%= sec[1] %></a><% }) %>
+    </nav>
+
+    <div class="notice-inline" id="rf-restored" role="status" hidden>
+      <span>We restored your unsaved work from <b id="rf-restored-at"></b>.</span>
+      <button type="button" class="linkbtn" id="rf-start-over">Start fresh</button>
+    </div>
+    <% if (Object.keys(errors || {}).length) { %><div class="notice notice-err" role="alert">A few things need attention before saving. They’re highlighted below.</div><% } %>
+
+    <!-- 1. Basics -->
+    <section class="rf-sec" id="rf-basics" aria-labelledby="rf-basics-h">
+      <h2 id="rf-basics-h"><span class="num" aria-hidden="true">1</span>The basics</h2>
+      <div class="f" id="rf-title">
+        <label for="rf-title-in">Recipe name</label>
+        <input id="rf-title-in" class="field" name="title" maxlength="100" placeholder="Grandma June’s apple crisp" value="<%= s.title || '' %>" <%- err('title') ? 'aria-invalid="true"' : '' %>>
+        <% if (err('title')) { %><p class="f-err"><%= err('title') %></p><% } %>
+      </div>
+      <fieldset class="f" id="rf-categories">
+        <legend>Categories</legend>
+        <p class="hint">Pick one or more. Tick every category that fits. The first one you tick is the main one.</p>
+        <div class="tagbox" role="group" aria-label="Recipe categories">
+          <% categories.forEach(function (c) { %>
+            <label><input type="checkbox" name="categories" value="<%= c.slug %>" <%= (s.categories || []).indexOf(c.slug) > -1 ? 'checked' : '' %>> <%= c.name %></label>
+          <% }) %>
+        </div>
+        <% if (err('categories')) { %><p class="f-err"><%= err('categories') %></p><% } %>
+      </fieldset>
+      <div class="f">
+        <label for="rf-desc">Short description <small><span data-count-for="rf-desc">0</span>/300</small></label>
+        <textarea id="rf-desc" class="field" name="description" rows="2" maxlength="300" placeholder="One or two sentences that make people hungry."><%= s.description || '' %></textarea>
+      </div>
+    </section>
+
+    <!-- 2. Details -->
+    <section class="rf-sec" id="rf-details" aria-labelledby="rf-details-h">
+      <h2 id="rf-details-h"><span class="num" aria-hidden="true">2</span>Details <small>(optional)</small></h2>
+      <div class="f-grid four">
+        <div class="f"><label for="rf-prep">Prep (minutes)</label><input id="rf-prep" class="field" type="number" inputmode="numeric" min="0" max="2880" name="prep_min" value="<%= s.prep_min || '' %>"></div>
+        <div class="f"><label for="rf-cook">Cook (minutes)</label><input id="rf-cook" class="field" type="number" inputmode="numeric" min="0" max="2880" name="cook_min" value="<%= s.cook_min || '' %>"></div>
+        <div class="f"><label for="rf-serves">Serves</label><input id="rf-serves" class="field" type="number" inputmode="numeric" min="1" max="100" name="serves" value="<%= s.serves || 4 %>"></div>
+        <div class="f"><label for="rf-diff">Difficulty</label>
+          <select id="rf-diff" class="field" name="difficulty"><option value="">Choose…</option>
+            <% diffs.forEach(function (d) { %><option value="<%= d[0] %>" <%= String(s.difficulty) === d[0] ? 'selected' : '' %>><%= '🍎'.repeat(+d[0]) %> <%= d[1] %></option><% }) %>
+          </select></div>
+      </div>
+      <div class="f">
+        <label for="rf-apple">Best apples to use</label>
+        <input id="rf-apple" class="field" name="best_apple" maxlength="80" placeholder="Granny Smith or Honeycrisp" value="<%= s.best_apple || '' %>">
+      </div>
+      <div class="f">
+        <label for="rf-notes">Notes</label>
+        <textarea id="rf-notes" class="field" name="notes" rows="3" maxlength="2000" placeholder="Tips, swaps, make-ahead notes…"><%= s.notes || '' %></textarea>
+      </div>
+      <details class="tag-accordion" id="rf-tags" <%= (s.tags || []).length || err('tags') ? 'open' : '' %>>
+        <summary class="tag-accordion-summary"><span>Tags</span><span class="tag-accordion-meta"><span id="rf-tag-count"><%= (s.tags || []).length ? s.tags.length + ' selected' : 'Optional' %></span><span class="tag-accordion-chevron" aria-hidden="true"></span></span></summary>
+        <div class="tag-accordion-body">
+          <div class="tagbox" id="rf-tagbox">
+            <% var tagSet = (tagChoices || []).slice(); (s.tags || []).forEach(function (t) { if (tagSet.indexOf(t) < 0) tagSet.push(t); }); %>
+            <% tagSet.forEach(function (t) { %><label class="<%= (tagChoices || []).indexOf(t) < 0 ? 'tag-custom' : '' %>"><input type="checkbox" name="tags" value="<%= t %>" <%= (s.tags || []).indexOf(t) > -1 ? 'checked' : '' %>> <%= t %></label><% }) %>
+          </div>
+          <div class="tag-add">
+            <label class="sr" for="rf-tag-in">Add your own tag</label>
+            <input id="rf-tag-in" class="field" maxlength="24" placeholder="Add your own tag…">
+            <button type="button" class="btn btn-ghost btn-small" id="rf-tag-add">Add tag</button>
+          </div>
+          <p class="hint">Letters, numbers, spaces, or hyphens. Up to 15 tags.</p>
+          <p class="f-err" id="rf-tag-err" role="alert" hidden></p>
+        </div>
+      </details>
+    </section>
+
+    <!-- 3. Photos -->
+    <section class="rf-sec" id="rf-media" aria-labelledby="rf-media-h">
+      <h2 id="rf-media-h"><span class="num" aria-hidden="true">3</span>Photos</h2>
+      <p class="hint">Add up to 12. The first photo becomes the cover. JPG, PNG or WebP, up to 4 MB each.</p>
+      <div class="dropzone" id="rf-dropzone">
+        <span class="big" aria-hidden="true">📷</span>
+        <span>Drag photos here, or</span>
+        <label class="btn btn-ghost btn-small">Choose photos<input type="file" class="sr" id="rf-files" multiple accept="image/jpeg,image/png,image/webp"></label>
+      </div>
+      <p class="f-err" id="rf-gallery-err" role="alert" hidden></p>
+      <ul class="tiles" id="rf-gallery"></ul>
+    </section>
+
+    <!-- 4. Equipment -->
+    <section class="rf-sec" id="rf-equipment" aria-labelledby="rf-equipment-h">
+      <h2 id="rf-equipment-h"><span class="num" aria-hidden="true">4</span>Equipment <small>(optional)</small></h2>
+      <p class="hint">Tools and gear the cook will need. Leave blank to hide this section on the recipe page. Add a link and that item opens in a new window. Press Enter for a new line.</p>
+      <div id="rf-equipment-list"></div>
+    </section>
+
+    <!-- 5. Ingredients -->
+    <section class="rf-sec" id="rf-ingredients" aria-labelledby="rf-ingredients-h">
+      <h2 id="rf-ingredients-h"><span class="num" aria-hidden="true">5</span>Ingredients</h2>
+      <p class="hint">One per line, amount first (“1 1/2 cups flour”) so the servings scaler can adjust it. Add a link and that ingredient opens in a new window. Add another titled list for toppings, sauces, or glazes.</p>
+      <div id="rf-ingredient-groups"></div>
+      <% if (err('ingredients')) { %><p class="f-err" role="alert"><%= err('ingredients') %></p><% } %>
+      <div class="row-actions"><button type="button" class="btn btn-ghost btn-small" id="rf-add-ing-group">Add another ingredient list</button></div>
+    </section>
+
+    <!-- 6. Steps -->
+    <section class="rf-sec" id="rf-steps" aria-labelledby="rf-steps-h">
+      <h2 id="rf-steps-h"><span class="num" aria-hidden="true">6</span>Steps</h2>
+      <p class="hint">One step per box, in order. Add a photo to any step. Add another titled list for toppings, sauces, or glazes.</p>
+      <div id="rf-step-groups"></div>
+      <% if (err('steps')) { %><p class="f-err" role="alert"><%= err('steps') %></p><% } %>
+      <div class="row-actions"><button type="button" class="btn btn-ghost btn-small" id="rf-add-step-group">Add another step list</button></div>
+    </section>
+
+    <!-- 7. Adapted from -->
+    <section class="rf-sec" id="rf-adapted" aria-labelledby="rf-adapted-h">
+      <h2 id="rf-adapted-h"><span class="num" aria-hidden="true">7</span>Adapted this recipe from <small>(optional)</small></h2>
+      <p class="hint">Credit the original source if you adapted this. Leave blank to hide this on the recipe page. Links open in a new tab.</p>
+      <div class="f-grid two">
+        <div class="f"><label for="rf-adapted-name">Source name</label><input id="rf-adapted-name" class="field" name="adapted_from" maxlength="120" placeholder="Aunt Ruth’s church cookbook" value="<%= s.adapted_from || '' %>"></div>
+        <div class="f"><label for="rf-adapted-url">Source URL</label><input id="rf-adapted-url" class="field" type="url" inputmode="url" name="adapted_url" maxlength="500" placeholder="https://…" value="<%= s.adapted_url || '' %>" <%- err('adapted_url') ? 'aria-invalid="true"' : '' %>>
+          <% if (err('adapted_url')) { %><p class="f-err"><%= err('adapted_url') %></p><% } %></div>
+      </div>
+    </section>
+
+    <% if (edit && isEditor) { %>
+      <section class="rf-sec" aria-labelledby="rf-editor-h">
+        <h2 id="rf-editor-h">Editor settings</h2>
+        <div class="f-grid two">
+          <div class="f"><label for="rf-slug">URL slug</label><input id="rf-slug" class="field" name="slug" maxlength="80" value="<%= s.slug || edit.slug %>"></div>
+          <div class="f"><label class="check" style="margin-top:2rem"><input type="checkbox" name="premium" <%= s.premium ? 'checked' : '' %>> Members-only (premium)</label></div>
+        </div>
+      </section>
+    <% } %>
+
+    <div class="rf-submit">
+      <p class="f-err" id="rf-form-err" role="alert" hidden></p>
+      <p class="hint" id="rf-uploading" role="status" hidden>Waiting for photos to finish uploading…</p>
+      <div class="row-actions">
+        <button type="submit" class="btn btn-red" name="intent" value="<%= isEditor ? 'publish' : 'submit' %>"><%= isEditor ? (isPublished ? 'Update recipe' : 'Publish recipe') : 'Submit for review' %></button>
+        <button type="submit" class="btn btn-ghost" name="intent" value="draft" formnovalidate>Save as draft</button>
+      </div>
+      <p class="hint"><%= isEditor ? (isPublished ? 'Saves your changes and keeps the recipe live for everyone.' : 'Publishing makes it visible to everyone right away.') : 'An editor will take a look, then it goes live. Drafts stay private to you.' %> Your work is saved on this device as you type.</p>
+    </div>
   </form>
+  <script type="application/json" id="rf-state"><%- JSON.stringify(s).replace(/</g, '\\u003c') %></script>
+  <script type="application/json" id="rf-errors"><%- JSON.stringify(errors || {}).replace(/</g, '\\u003c') %></script>
 </section>
+<script src="/static/js/recipe-form.js" defer></script>
 <%- include('partials/foot') %>

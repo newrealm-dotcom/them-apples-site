@@ -135,6 +135,9 @@ ALTER TABLE faves ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'publish
 ALTER TABLE faves ADD COLUMN IF NOT EXISTS sort INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT '';
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ;
+ALTER TABLE recipes ADD COLUMN IF NOT EXISTS gallery TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE recipes ADD COLUMN IF NOT EXISTS equipment TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE recipes ADD COLUMN IF NOT EXISTS adapted_url TEXT NOT NULL DEFAULT '';
 UPDATE posts SET category = 'varieties' WHERE category = '' AND slug = 'which-apple-for-which-job-a-no-nonsense-field-guide';
 UPDATE posts SET category = 'kitchen-tests' WHERE category = '' AND slug = 'how-to-keep-cut-apples-from-browning';
 UPDATE posts SET category = 'orchard-trips' WHERE category = '' AND slug = 'a-weekend-at-the-cider-mill';
@@ -237,6 +240,10 @@ function splitList(s) {
   return (s || '').split(',').map(x => x.trim()).filter(Boolean);
 }
 
+function parseJson(v) {
+  try { const x = JSON.parse(v || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; }
+}
+
 function hydrateRecipe(r) {
   if (!r) return r;
   return {
@@ -246,8 +253,11 @@ function hydrateRecipe(r) {
     categoryName: CATEGORY_NAME[r.category] || r.category,
     difficultyName: DIFFICULTY[r.difficulty] || 'Easy',
     totalMin: (r.prep_min || 0) + (r.cook_min || 0),
-    ingredientGroups: JSON.parse(r.ingredients || '[]'),
-    stepGroups: JSON.parse(r.steps || '[]'),
+    ingredientGroups: parseJson(r.ingredients),
+    // steps used to be plain strings; newer ones are { text, image }
+    stepGroups: parseJson(r.steps).map(g => ({ ...g, steps: (g.steps || []).map(st => (typeof st === 'string' ? { text: st, image: '' } : { text: st.text || '', image: st.image || '' })) })),
+    gallery: parseJson(r.gallery),
+    equipmentList: parseJson(r.equipment),
   };
 }
 

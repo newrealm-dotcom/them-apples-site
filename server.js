@@ -175,8 +175,100 @@ app.get('/recipes', async (req, res) => {
   res.render('recipes', { title: 'Recipes', filters, total, recipes, favIds, hasMore, page, tags: await allTags() });
 });
 
-app.get('/recipes/new', requireUser, (req, res) => {
-  res.render('recipe-new', { title: 'Share a recipe', form: {}, error: null });
+// ---------- share / edit a recipe (works like the Bananas form) ----------
+const { toFormState, readRecipeForm } = require('./recipe-form');
+const canEditRecipe = (user, r) => !!user && (user.isStaff || (r.author_id === user.id && r.status !== 'published'));
+function renderRecipeForm(res, { recipe = null, state, errors = {}, status = 200 }) {
+  const staff = !!(res.locals.user && res.locals.user.isStaff);
+  res.status(status).render('recipe-new', {
+    title: recipe ? `Edit: ${recipe.title}` : 'Share a recipe',
+    edit: recipe, isEditor: staff, state, errors,
+    tagChoices: res.locals.tagChoices || [],
+    formAction: recipe ? `/recipes/${recipe.slug}/edit` : '/recipes/new',
+  });
+}
+async function tagChoices(res) {
+  res.locals.tagChoices = (await allTags()).map(t => (typeof t === 'string' ? t : t.tag || t.name)).filter(Boolean).slice(0, 40);
+}
+
+app.get('/recipes/new', requireUser, async (req, res) => {
+  await tagChoices(res);
+  renderRecipeForm(res, { state: toFormState(null, fmtQty) });
+});
+
+app.post('/recipes/new', requireUser, async (req, res) => {
+  if (!csrfOk(req)) return res.status(403).render('error', { title: 'Expired form', message: 'That form expired. Go back, refresh, and try again.' });
+  const intent = ['draft', 'submit', 'publish'].includes(req.body.intent) ? req.body.intent : 'submit';
+  const { values, errors, state } = readRecipeForm(req.body, { intent, categoryNames: CATEGORY_NAME });
+  if (Object.keys(errors).length) { await tagChoices(res); return renderRecipeForm(res, { state, errors, status: 400 }); }
+  const status = intent === 'draft' ? 'draft' : req.user.isStaff ? 'published' : 'pending';
+  const slug = await uniqueSlug(slugify(values.title));
+  await run(`INSERT INTO recipes (slug, title, description, category, extra_categories, tags, best_apple, difficulty, serves, prep_min, cook_min,
+    ingredients, steps, equipment, gallery, image, notes, adapted_from, adapted_url, status, author_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    slug, values.title, values.description, values.category, values.extra_categories, values.tags, values.best_apple, values.difficulty,
+    values.serves, values.prep_min, values.cook_min, values.ingredients, values.steps, values.equipment, values.gallery, values.image,
+    values.notes, values.adapted_from, values.adapted_url, status, req.user.id);
+  flash(req, 'ok', status === 'published' ? 'Recipe published!' : status === 'draft'
+    ? 'Draft saved. Only you can see it until you send it in.'
+    : 'Thanks! Your recipe is in the review basket. We’ll publish it once it’s checked.');
+  res.redirect(`/recipes/${slug}?saved=${status}`);
+});
+
+app.get('/recipes/:slug/edit', requireUser, async (req, res) => {
+  const r = await get('SELECT * FROM recipes WHERE slug = ?', req.params.slug);
+  if (!r) return notFound(res);
+  if (!canEditRecipe(req.user, r)) return res.redirect(`/recipes/${r.slug}`);
+  await tagChoices(res);
+  renderRecipeForm(res, { recipe: r, state: { ...toFormState(hydrateRecipe(r), fmtQty), slug: r.slug, premium: r.premium } });
+});
+
+app.post('/recipes/:slug/edit', requireUser, async (req, res) => {
+  if (!csrfOk(req)) return res.status(403).render('error', { title: 'Expired form', message: 'That form expired. Go back, refresh, and try again.' });
+  const r = await get('SELECT * FROM recipes WHERE slug = ?', req.params.slug);
+  if (!r) return notFound(res);
+  if (!canEditRecipe(req.user, r)) return res.redirect(`/recipes/${r.slug}`);
+  const old = hydrateRecipe(r);
+  const keepUrls = [r.image, ...old.gallery.map(g => g.url), ...old.stepGroups.flatMap(g => g.steps.map(s => s.image))].filter(Boolean);
+  const intent = ['draft', 'submit', 'publish'].includes(req.body.intent) ? req.body.intent : 'submit';
+  const { values, errors, state } = readRecipeForm(req.body, { intent, categoryNames: CATEGORY_NAME, keepUrls });
+  if (Object.keys(errors).length) {
+    await tagChoices(res);
+    return renderRecipeForm(res, { recipe: r, state: { ...state, slug: req.body.slug, premium: req.body.premium ? 1 : 0 }, errors, status: 400 });
+  }
+  const staff = req.user.isStaff;
+  const status = intent === 'draft' ? 'draft' : staff ? 'published' : 'pending';
+  let slug = r.slug, premium = r.premium;
+  if (staff) {
+    const wanted = slugify(String(req.body.slug || '').trim() || values.title);
+    if (wanted !== r.slug) slug = await uniqueSlug(wanted);
+    premium = req.body.premium ? 1 : 0;
+  }
+  await run(`UPDATE recipes SET slug = ?, title = ?, description = ?, category = ?, extra_categories = ?, tags = ?, best_apple = ?, difficulty = ?,
+    serves = ?, prep_min = ?, cook_min = ?, ingredients = ?, steps = ?, equipment = ?, gallery = ?, image = ?, notes = ?, adapted_from = ?,
+    adapted_url = ?, premium = ?, status = ?, updated_at = now() WHERE id = ?`,
+    slug, values.title, values.description, values.category, values.extra_categories, values.tags, values.best_apple, values.difficulty,
+    values.serves, values.prep_min, values.cook_min, values.ingredients, values.steps, values.equipment, values.gallery, values.image,
+    values.notes, values.adapted_from, values.adapted_url, premium, status, r.id);
+  flash(req, 'ok', status === 'published' ? 'Recipe saved and live.' : status === 'draft' ? 'Draft saved.' : 'Sent for review. Thanks!');
+  res.redirect(`/recipes/${slug}?saved=${status}`);
+});
+
+// One photo per request (Vercel caps request bodies at 4.5 MB). The form uploads as soon as a file is picked.
+app.post('/api/photos', requireUser, (req, res) => {
+  upload.single('file')(req, res, async err => {
+    try {
+      if (!csrfOk(req)) return res.status(403).json({ error: 'That form expired. Refresh the page and try again.' });
+      if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Photos can be up to 4 MB.' : 'That photo couldn’t be uploaded.' });
+      if (!req.file) return res.status(400).json({ error: 'Use a JPG, PNG or WebP photo.' });
+      const url = await savePhoto(req.file);
+      if (!url) return res.status(400).json({ error: 'That file doesn’t look like a photo.' });
+      res.json({ url });
+    } catch (e) {
+      console.error('photo upload failed', e);
+      res.status(500).json({ error: 'Upload failed. Remove it and try again.' });
+    }
+  });
 });
 
 app.get('/recipes/:slug', async (req, res) => {
@@ -383,36 +475,6 @@ function parseGroups(text, isIngredients) {
   }
   return groups.filter(g => g[key].length);
 }
-
-app.post('/recipes/new', requireUser, (req, res, next) => {
-  upload.single('photo')(req, res, async err => {
-    try {
-      if (!csrfOk(req)) return res.status(403).render('error', { title: 'Expired form', message: 'That form expired. Go back, refresh, and try again.' });
-      const b = req.body || {};
-      const fail = msg => res.status(400).render('recipe-new', { title: 'Share a recipe', form: b, error: msg });
-      if (err) return fail(err.code === 'LIMIT_FILE_SIZE' ? 'Photos can be up to 4 MB.' : 'That photo couldn’t be uploaded.');
-      const title = String(b.title || '').trim().slice(0, 120);
-      const ingredients = parseGroups(b.ingredients, true);
-      const steps = parseGroups(b.steps, false);
-      if (title.length < 3) return fail('Give your recipe a name.');
-      if (!CATEGORY_NAME[b.category]) return fail('Pick a category.');
-      if (!ingredients.length) return fail('Add at least one ingredient.');
-      if (!steps.length) return fail('Add at least one step.');
-      const tags = String(b.tags || '').split(',').map(t => t.trim().toLowerCase().slice(0, 30)).filter(Boolean).slice(0, 10).join(', ');
-      const int = (v, d, max) => Math.min(max, Math.max(0, parseInt(v, 10) || d));
-      const status = req.user.isStaff ? 'published' : 'pending';
-      const slug = await uniqueSlug(slugify(title));
-      const image = await savePhoto(req.file);
-      await run(`INSERT INTO recipes (slug, title, description, category, tags, best_apple, difficulty, serves, prep_min, cook_min,
-        ingredients, steps, notes, image, status, author_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        slug, title, String(b.description || '').trim().slice(0, 400), b.category, tags, String(b.best_apple || '').trim().slice(0, 80),
-        Math.min(3, Math.max(1, parseInt(b.difficulty, 10) || 1)), int(b.serves, 4, 100) || 1, int(b.prep_min, 0, 1440), int(b.cook_min, 0, 1440),
-        JSON.stringify(ingredients), JSON.stringify(steps), String(b.notes || '').trim().slice(0, 1000), image, status, req.user.id);
-      flash(req, 'ok', status === 'published' ? 'Recipe published!' : 'Thanks! Your recipe is in the review basket. We’ll publish it once it’s checked.');
-      res.redirect(`/recipes/${slug}`);
-    } catch (e) { next(e); }
-  });
-});
 
 // ---------- newsletter + contact ----------
 app.post('/subscribe', async (req, res) => {

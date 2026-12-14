@@ -1,12 +1,14 @@
 <%- include('partials/head') %>
 <article class="wrap recipe" data-serves="<%= recipe.serves %>">
   <nav class="crumbs" aria-label="Breadcrumb"><a href="/recipes">Recipes</a> › <a href="/recipes?category=<%= recipe.category %>"><%= recipe.categoryName %></a></nav>
-  <% if (recipe.status !== 'published') { %><div class="notice">This recipe is <b><%= recipe.status %></b>. Only you and the editors can see it until it’s approved.</div><% } %>
+  <% var canEdit = user && (user.isStaff || (recipe.author_id === user.id && recipe.status !== 'published')); %>
+  <% if (recipe.status === 'draft') { %><div class="notice">This is a <b>draft</b>. Only you and the editors can see it.<% if (canEdit) { %> <a href="/recipes/<%= recipe.slug %>/edit">Keep editing</a> and send it in when it’s ready.<% } %></div>
+  <% } else if (recipe.status !== 'published') { %><div class="notice">This recipe is <b><%= recipe.status %></b>. Only you and the editors can see it until it’s approved.</div><% } %>
   <header class="recipe-head">
     <div>
       <h1><%= recipe.title %></h1>
       <p class="lead"><%= recipe.description %></p>
-      <p class="muted">Shared by <b><%= recipe.author || 'Them Apples' %></b> · <%= fmtDate(recipe.created_at) %><% if (recipe.adapted_from) { %> · Adapted from <%= recipe.adapted_from %><% } %></p>
+      <p class="muted">Shared by <b><%= recipe.author || 'Them Apples' %></b> · <%= fmtDate(recipe.created_at) %><% if (recipe.adapted_from || recipe.adapted_url) { %> · Adapted from <% if (recipe.adapted_url) { %><a href="<%= recipe.adapted_url %>" target="_blank" rel="noopener nofollow"><%= recipe.adapted_from || 'the original' %></a><% } else { %><%= recipe.adapted_from %><% } %><% } %></p>
       <% if (summary.n) { %><p class="stars" aria-label="Rated <%= summary.avg.toFixed(1) %> out of 5"><%= '🍎'.repeat(Math.round(summary.avg)) %> <b><%= summary.avg.toFixed(1) %></b> (<%= summary.n %> made it)</p><% } else { %><p class="muted">No ratings yet. Be the first to make it!</p><% } %>
       <dl class="facts">
         <div><dt>Difficulty</dt><dd><%= recipe.difficultyName %></dd></div>
@@ -23,13 +25,19 @@
             <button class="btn btn-ghost fav-btn" aria-pressed="<%= isFav %>"><%= isFav ? '♥ Saved' : '♡ Save' %></button></form>
         <% } else { %><a class="btn btn-ghost" href="/login?next=/recipes/<%= recipe.slug %>">♡ Save</a><% } %>
         <button class="btn btn-ghost share-btn" type="button">Share</button>
-        <% if (user && user.isStaff) { %><a class="btn btn-ghost" href="/admin/recipes/<%= recipe.id %>/edit">Edit</a><% } %>
+        <% if (canEdit) { %><a class="btn btn-ghost" href="/recipes/<%= recipe.slug %>/edit">Edit</a><% } %>
       </div>
       <div class="tags"><% recipe.tagList.forEach(function(t){ %><a href="/recipes?tag=<%= encodeURIComponent(t) %>">#<%= t %></a><% }) %></div>
     </div>
     <div class="recipe-img"><%- include('partials/art', { r: recipe }) %></div>
   </header>
 
+  <% var extraPhotos = (recipe.gallery || []).slice(1); %>
+  <% if (!locked && extraPhotos.length) { %>
+    <ul class="recipe-gallery" aria-label="More photos">
+      <% extraPhotos.forEach(function (g) { %><li><figure><img src="<%= g.url %>" alt="<%= g.caption || recipe.title %>" loading="lazy"><% if (g.caption) { %><figcaption><%= g.caption %></figcaption><% } %></figure></li><% }) %>
+    </ul>
+  <% } %>
   <% if (locked) { %>
     <div class="lock-card">
       <h2>🔒 This one’s for members</h2>
@@ -44,6 +52,10 @@
     <% if (!user && !recipe.premium) { %><div class="notice no-print">This recipe is a free preview. <a href="/login?intent=join">Join free</a> to unlock every members-only recipe too.</div><% } %>
     <div class="recipe-body">
       <section class="ingredients">
+        <% if ((recipe.equipmentList || []).length) { %>
+          <h2>Equipment</h2>
+          <ul class="equip-list"><% recipe.equipmentList.forEach(function (e) { %><li><% if (e.url) { %><a href="<%= e.url %>" target="_blank" rel="noopener nofollow"><%= e.text %></a><% } else { %><%= e.text %><% } %></li><% }) %></ul>
+        <% } %>
         <div class="ing-head"><h2>Ingredients</h2>
           <div class="scaler no-print" role="group" aria-label="Adjust servings">
             <button type="button" data-step="-1" aria-label="Fewer servings">−</button><span><b id="serves-out"><%= recipe.serves %></b> servings</span><button type="button" data-step="1" aria-label="More servings">+</button>
@@ -53,7 +65,7 @@
           <% if (g.group) { %><h3><%= g.group %></h3><% } %>
           <ul class="ing-list">
             <% g.items.forEach(function(it, ii){ var id = 'ing-' + gi + '-' + ii; %>
-              <li><input type="checkbox" id="<%= id %>"><label for="<%= id %>"><span class="qty" data-qty="<%= it.qty === null ? '' : it.qty %>"><%= fmtQty(it.qty) %></span> <%= it.unit %> <%= it.name %></label></li>
+              <li><input type="checkbox" id="<%= id %>"><label for="<%= id %>"><span class="qty" data-qty="<%= it.qty === null ? '' : it.qty %>"><%= fmtQty(it.qty) %></span> <%= it.unit %> <% if (it.url) { %><a href="<%= it.url %>" target="_blank" rel="noopener nofollow"><%= it.name %></a><% } else { %><%= it.name %><% } %></label></li>
             <% }) %>
           </ul>
         <% }) %>
@@ -62,7 +74,7 @@
         <h2>Steps</h2>
         <% var n = 0; recipe.stepGroups.forEach(function(g){ %>
           <% if (g.group) { %><h3><%= g.group %></h3><% } %>
-          <ol start="<%= n + 1 %>"><% g.steps.forEach(function(s){ n++; %><li data-n="<%= n %>"><%= s %></li><% }) %></ol>
+          <ol start="<%= n + 1 %>"><% g.steps.forEach(function(s){ n++; %><li data-n="<%= n %>"><%= s.text %><% if (s.image) { %><img class="step-photo" src="<%= s.image %>" alt="Step <%= n %>" loading="lazy"><% } %></li><% }) %></ol>
         <% }) %>
         <% if (recipe.notes) { %><div class="tip"><b>Cook’s note:</b> <%= recipe.notes %></div><% } %>
       </section>

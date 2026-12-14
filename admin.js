@@ -159,57 +159,17 @@ module.exports = function mountAdmin(app, h) {
     if (!r) return;
     const slug = await uniqueSlug(r.slug.replace(/-copy(-\d+)?$/, '') + '-copy');
     await run(`INSERT INTO recipes (slug, title, description, category, extra_categories, tags, best_apple, difficulty, serves, prep_min, cook_min,
-      ingredients, steps, notes, adapted_from, image, premium, status, author_id)
+      ingredients, steps, equipment, gallery, notes, adapted_from, adapted_url, image, premium, status, author_id)
       SELECT ?, title || ' (copy)', description, category, extra_categories, tags, best_apple, difficulty, serves, prep_min, cook_min,
-      ingredients, steps, notes, adapted_from, image, premium, 'draft', author_id FROM recipes WHERE id = ?`, slug, id);
+      ingredients, steps, equipment, gallery, notes, adapted_from, adapted_url, image, premium, 'draft', author_id FROM recipes WHERE id = ?`, slug, id);
   }
 
-  // groups -> textarea text (inverse of parseGroups)
-  function groupsToText(groups, isIngredients) {
-    return groups.map(g => {
-      const lines = (isIngredients ? g.items : g.steps).map(it => isIngredients
-        ? [fmtQty(it.qty), it.unit, it.name].filter(Boolean).join(' ')
-        : it);
-      return (g.group ? `## ${g.group}\n` : '') + lines.join('\n');
-    }).join('\n');
-  }
-
+  // The recipe editor is the same form members use (with editor settings for staff).
   app.get('/admin/recipes/:id/edit', async (req, res) => {
-    const r = await get('SELECT * FROM recipes WHERE id = ?', parseInt(req.params.id, 10) || 0);
+    const r = await get('SELECT slug FROM recipes WHERE id = ?', parseInt(req.params.id, 10) || 0);
     if (!r) return notFound(res);
-    const x = hydrateRecipe(r);
-    const form = { ...r, ingredients: groupsToText(x.ingredientGroups, true), steps: groupsToText(x.stepGroups, false) };
-    res.render('recipe-new', { title: `Edit: ${r.title}`, form, error: null, edit: r, statuses: RECIPE_STATUSES });
+    res.redirect(`/recipes/${r.slug}/edit`);
   });
-
-  app.post('/admin/recipes/:id', withUpload('photo', async (req, res) => {
-    const r = await get('SELECT * FROM recipes WHERE id = ?', parseInt(req.params.id, 10) || 0);
-    if (!r) return notFound(res);
-    const b = req.body;
-    const fail = msg => res.status(400).render('recipe-new', { title: `Edit: ${r.title}`, form: { ...r, ...b }, error: msg, edit: r, statuses: RECIPE_STATUSES });
-    const title = String(b.title || '').trim().slice(0, 120);
-    const ingredients = parseGroups(b.ingredients, true);
-    const steps = parseGroups(b.steps, false);
-    if (title.length < 3) return fail('Give the recipe a name.');
-    if (!CATEGORY_NAME[b.category]) return fail('Pick a category.');
-    if (!ingredients.length || !steps.length) return fail('Add at least one ingredient and one step.');
-    let slug = r.slug;
-    const wanted = slugify(String(b.slug || '').trim() || title);
-    if (wanted !== r.slug) slug = await uniqueSlug(wanted);
-    const extra = intersectCats(b.extra_categories).filter(c => c !== b.category).join(',');
-    const tags = String(b.tags || '').split(',').map(t => t.trim().toLowerCase().slice(0, 30)).filter(Boolean).slice(0, 15).join(', ');
-    const int = (v, d, max) => Math.min(max, Math.max(0, parseInt(v, 10) || d));
-    const image = b.removePhoto ? '' : (await savePhoto(req.file)) || r.image;
-    await run(`UPDATE recipes SET slug = ?, title = ?, description = ?, category = ?, extra_categories = ?, tags = ?, best_apple = ?,
-      difficulty = ?, serves = ?, prep_min = ?, cook_min = ?, ingredients = ?, steps = ?, notes = ?, adapted_from = ?, image = ?,
-      premium = ?, status = ?, updated_at = now() WHERE id = ?`,
-      slug, title, String(b.description || '').trim().slice(0, 400), b.category, extra, tags, String(b.best_apple || '').trim().slice(0, 80),
-      Math.min(3, Math.max(1, parseInt(b.difficulty, 10) || 1)), int(b.serves, 4, 100) || 1, int(b.prep_min, 0, 1440), int(b.cook_min, 0, 1440),
-      JSON.stringify(ingredients), JSON.stringify(steps), String(b.notes || '').trim().slice(0, 1000), String(b.adapted_from || '').trim().slice(0, 120),
-      image, b.premium ? 1 : 0, RECIPE_STATUSES.includes(b.status) ? b.status : r.status, r.id);
-    flash(req, 'ok', 'Recipe saved.');
-    res.redirect(`/admin/recipes/${r.id}/edit`);
-  }));
   function intersectCats(v) { return (Array.isArray(v) ? v : v ? [v] : []).filter(c => CATEGORY_NAME[c]).slice(0, 5); }
 
   // ---------- review queue ----------
