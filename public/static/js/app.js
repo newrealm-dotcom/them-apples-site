@@ -20,7 +20,13 @@
   });
 
   // header: compact logo after scrolling
-  const onScroll = () => document.documentElement.classList.toggle('header-scrolled', window.scrollY >= 24);
+  // small dead zone so the header can't flicker back and forth right at the switch point
+  const root = document.documentElement;
+  const onScroll = () => {
+    const y = window.scrollY, on = root.classList.contains('header-scrolled');
+    if (!on && y >= 24) root.classList.add('header-scrolled');
+    else if (on && y < 8) root.classList.remove('header-scrolled');
+  };
   onScroll();
   window.addEventListener('scroll', onScroll, { passive: true });
 

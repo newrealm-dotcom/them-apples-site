@@ -68,11 +68,11 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
 .status-pending { background: var(--gold); color: var(--brown); } .status-rejected { background: #ccc; color: #333; } .status-published { background: #CFE0A0; color: var(--brown); }
 
 /* header: Bananas-style menu (links left, logo centered, account right) */
-.site-header { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 3px solid transparent; transition: border-color .2s, box-shadow .2s; }
+.site-header { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 3px solid transparent; transition: border-color .2s, box-shadow .2s }
 html.header-scrolled .site-header { border-bottom-color: var(--text); box-shadow: 0 4px 14px rgba(68, 20, 1, .08); }
 html.header-scrolled .site-header { background: var(--bg); }
 @media (min-width: 1024px) {
-  .site-header { background: transparent; transition: background .2s, border-color .2s, box-shadow .2s; }
+  .site-header { background: transparent; transition: background .2s, border-color .2s, box-shadow .2s }
   /* homepage: the header photo runs up behind the see-through menu */
   body.is-home .site-header + main > .hero:first-child { margin-top: calc(-1 * var(--header-h, 187px)); padding-top: var(--header-h, 187px); }
   html:not(.header-scrolled) body.is-home .top-sign-in { background: var(--surface); border: 2.5px solid var(--text); border-radius: 999px; padding: .45rem .9rem; box-shadow: 3px 3px 0 var(--text); }
@@ -81,13 +81,18 @@ html.header-scrolled .site-header { background: var(--bg); }
   body.is-wide .wrap.prose { max-width: none; }
 }
 .top-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; padding: .5rem 0; }
-.brand { grid-column: 2; justify-self: center; display: block; line-height: 0; }
-.brand img { width: 168px; height: auto; transition: width .25s ease, transform .25s; }
+/* logo: both marks share one cell and cross-fade while they shrink (no instant swap) */
+.brand { grid-column: 2; justify-self: center; display: grid; line-height: 0; }
+.brand img { grid-area: 1 / 1; width: 168px; height: auto; transition: width .3s ease, opacity .3s ease, transform .25s; }
 .brand:hover img { transform: rotate(-6deg); }
 html.header-scrolled .brand img { width: 95px; }
-.brand .brand-logo-scroll { display: none; }
-html.header-scrolled .brand .brand-logo-default { display: none; }
-html.header-scrolled .brand .brand-logo-scroll { display: block; }
+.brand .brand-logo-scroll { opacity: 0; pointer-events: none; }
+html.header-scrolled .brand .brand-logo-default { opacity: 0; pointer-events: none; }
+html.header-scrolled .brand .brand-logo-scroll { opacity: 1; pointer-events: auto; }
+/* the header gets shorter as the logo shrinks; an equal transparent spacer under it keeps the page from jumping */
+:root { --hdr-shrink: 73px; }
+.site-header + * { border-top: 0 solid transparent; transition: border-top-width .3s ease; }
+html.header-scrolled .site-header + * { border-top-width: var(--hdr-shrink); }
 .top-nav { grid-column: 1; justify-self: start; display: flex; align-items: center; gap: clamp(1rem, 2.2vw, 1.75rem); }
 .top-nav a, .top-more-summary { color: var(--text); font-weight: 900; letter-spacing: .04em; text-decoration: none; text-transform: uppercase; white-space: nowrap; }
 .top-more { position: relative; }
@@ -143,6 +148,7 @@ html.header-scrolled .brand .brand-logo-scroll { display: block; }
   .profile-menu { border: 0; padding: 0; background: none; }
   .brand img { width: 92px; }
   html.header-scrolled .brand img { width: 60px; }
+  :root { --hdr-shrink: 32px; }
 }
 @media (max-width: 600px) {
   .theme-toggle { padding: .3rem; }
@@ -368,6 +374,13 @@ input, select, textarea { font: inherit; color: var(--text); background: var(--s
 .admin-stats b { font-size: 1.8rem; line-height: 1.1; }
 .admin-stats span { color: var(--muted); font-size: .85rem; font-weight: 700; }
 .admin-stats li.is-alert { background: var(--gold); color: var(--brown); } .admin-stats li.is-alert span { color: var(--brown); }
+@media (min-width: 1024px) {
+  /* admin overview boxes: 25% larger, centered, numbers in Alfa Slab One */
+  .admin-stats { grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 15px; }
+  .admin-stats li { padding: 18px; text-align: center; justify-items: center; }
+  .admin-stats b { font-family: var(--script); font-weight: 400; font-size: 2.25rem; line-height: 1.1; }
+  .admin-stats span { font-size: 1.06rem; }
+}
 .admin-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-sec-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
 .admin-sec-head h2 { margin-bottom: 4px; } .admin-sec-head p { margin: 0 0 4px; }
