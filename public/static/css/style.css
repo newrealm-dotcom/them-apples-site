@@ -72,6 +72,9 @@ html.header-scrolled .site-header { border-bottom-color: var(--text); box-shadow
 .brand img { width: 168px; height: auto; transition: width .25s ease, transform .25s; }
 .brand:hover img { transform: rotate(-6deg); }
 html.header-scrolled .brand img { width: 95px; }
+.brand .brand-logo-scroll { display: none; }
+html.header-scrolled .brand .brand-logo-default { display: none; }
+html.header-scrolled .brand .brand-logo-scroll { display: block; }
 .top-nav { grid-column: 1; justify-self: start; display: flex; align-items: center; gap: clamp(1rem, 2.2vw, 1.75rem); }
 .top-nav a, .top-more-summary { color: var(--text); font-weight: 900; letter-spacing: .04em; text-decoration: none; text-transform: uppercase; white-space: nowrap; }
 .top-more { position: relative; }
