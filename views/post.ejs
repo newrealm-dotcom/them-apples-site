@@ -1,6 +1,5 @@
 <%- include('partials/head') %>
 <article class="wrap blog-post">
-  <% if (headJson) { %><script type="application/ld+json"><%- headJson %></script><% } %>
   <nav class="crumbs" aria-label="Breadcrumb">
     <a href="/">Home</a>
     <span class="crumbs-sep" aria-hidden="true">/</span>
@@ -9,7 +8,7 @@
     <span class="crumbs-current"><%= post.title %></span>
   </nav>
   <header class="page-head">
-    <% if (post.status !== 'published') { %><p class="status">Draft: only editors can see this</p><% } else if (scheduled) { %><p class="status">Scheduled: goes live <%= dateLabel %>. Only editors can see it until then.</p><% } %>
+    <% if (post.status !== 'published') { %><p class="status">Draft: only editors can see this</p><% } %>
     <h1><%= post.title %></h1>
     <p class="blog-byline">
       <span class="blog-byline-item"><strong>Date:</strong> <a href="<%= dateHref %>"><%= dateLabel %></a></span>
@@ -29,12 +28,6 @@
   </div>
 
   <div class="blog-body"><%- bodyHtml %></div>
-
-  <% if (tags.length) { %>
-  <div class="blog-post-tags" aria-label="Tags">
-    <% tags.forEach(function(t){ %><a class="pill" href="/blog?tag=<%= encodeURIComponent(t.toLowerCase()) %>"><%= t %></a><% }) %>
-  </div>
-  <% } %>
 
   <section class="blog-comments" id="comments" aria-labelledby="post-comments-h">
     <h2 id="post-comments-h">Comments</h2>

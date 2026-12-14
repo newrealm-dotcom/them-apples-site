@@ -157,7 +157,7 @@ const notFound = res => res.status(404).render('error', { title: 'Not found', me
 // ---------- pages ----------
 app.get('/', async (req, res) => {
   const fresh = (await searchRecipes({ limit: 8 })).recipes;
-  const posts = await all("SELECT * FROM posts WHERE status = 'published' AND created_at <= now() ORDER BY created_at DESC LIMIT 3");
+  const posts = await all("SELECT * FROM posts WHERE status = 'published' ORDER BY created_at DESC LIMIT 3");
   const promoRow = await get("SELECT value FROM settings WHERE key = 'promo'");
   const promo = promoRow ? JSON.parse(promoRow.value) : null;
   const heroRow = await get("SELECT value FROM settings WHERE key = 'hero'");
@@ -314,12 +314,10 @@ function easternDayRange(day) {
 function blogFilters(q) {
   const category = BLOG_CATEGORIES.some(c => c.slug === q.category) ? String(q.category) : '';
   const date = BLOG_DATE_RE.test(String(q.date || '')) ? String(q.date) : '';
-  const tag = String(q.tag || '').trim().toLowerCase().slice(0, 40);
-  const where = ["status = 'published'", 'created_at <= now()'], args = [];
-  if (category) { where.push("(category = ? OR (',' || categories || ',') LIKE ?)"); args.push(category, `%,${category},%`); }
-  if (tag) { where.push("(',' || lower(tags) || ',') LIKE ?"); args.push(`%,${tag.replace(/[%_,]/g, '')},%`); }
+  const where = ["status = 'published'"], args = [];
+  if (category) { where.push('category = ?'); args.push(category); }
   if (date) { const [a, b] = easternDayRange(date); where.push('created_at >= ? AND created_at < ?'); args.push(a, b); }
-  return { category, date, tag, where: where.join(' AND '), args };
+  return { category, date, where: where.join(' AND '), args };
 }
 
 const blogCard = p => ({
@@ -329,7 +327,7 @@ const blogCard = p => ({
 
 app.get('/blog', async (req, res) => {
   const f = blogFilters(req.query);
-  const filtered = Boolean(f.category || f.date || f.tag);
+  const filtered = Boolean(f.category || f.date);
   const fetchCount = filtered ? BLOG_FIRST_GRID : BLOG_CAROUSEL + BLOG_FIRST_GRID;
   const [posts, countRow] = await Promise.all([
     all(`SELECT * FROM posts WHERE ${f.where} ORDER BY created_at DESC LIMIT ${fetchCount}`, ...f.args),
@@ -342,7 +340,6 @@ app.get('/blog', async (req, res) => {
   let lede = 'Variety guides, orchard trips, kitchen experiments and apple lore. Pick a topic or dive into the latest story.';
   if (categoryName) { heading = categoryName; lede = `Stories filed under ${categoryName}.`; }
   else if (dateLabel) { heading = `Posts from ${dateLabel}`; lede = `Everything published on ${dateLabel} (Eastern Time).`; }
-  else if (f.tag) { heading = `Tagged “${f.tag}”`; lede = `Posts marked with the ${f.tag} tag.`; }
   const cards = posts.map(blogCard);
   const carousel = filtered ? [] : cards.slice(0, Math.min(BLOG_CAROUSEL, cards.length));
   const grid = cards.slice(carousel.length);
@@ -350,7 +347,7 @@ app.get('/blog', async (req, res) => {
     title: filtered ? heading : 'Apples in the Wild',
     description: 'The archive: every post we’ve ever written about apples, in one place.',
     heading, lede, filtered, total, carousel, grid,
-    category: f.category, date: f.date, tag: f.tag, nextOffset: posts.length
+    category: f.category, date: f.date, nextOffset: posts.length
   });
 });
 
@@ -363,11 +360,43 @@ app.get('/api/posts', async (req, res) => {
   res.json({ posts: rows.slice(0, limit).map(blogCard), hasMore: rows.length > limit });
 });
 // ---------- blog post (works like a Totally Gone Bananas post) ----------
-const { renderPostBody, sanitizePostHtml, htmlToText } = require('./post-body');
-// head JSON (e.g. JSON-LD) saved with a post: re-parse and re-serialise so only valid JSON reaches the page
-function headJsonScript(raw) {
-  if (!raw) return '';
-  try { return JSON.stringify(JSON.parse(raw)).replace(/</g, '\\u003c'); } catch (e) { return ''; }
+// Post bodies are plain text with light Markdown: ## / ### headings, **bold**, *italic*,
+// [links](https://…), ![images](url), "- " or "1. " lists and "> " quotes. Everything is escaped first.
+const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = u => /^(https?:\/\/|\/(?!\/)|#|mailto:)/i.test(u) ? u : '#';
+function inlineMd(text) {
+  let t = escHtml(text);
+  t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, url) => `<img src="${safeUrl(url)}" alt="${alt}" loading="lazy">`);
+  t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, url) => {
+    const ext = /^https?:\/\//i.test(url) && !/howyoulikethemapples\.com/i.test(url);
+    return `<a href="${safeUrl(url)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${label}</a>`;
+  });
+  t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
+  return t;
+}
+function renderPostBody(body) {
+  const out = [];
+  String(body || '').replace(/\r/g, '').split(/\n\s*\n/).forEach(block => {
+    block = block.trim();
+    if (!block) return;
+    const lines = block.split('\n');
+    if (/^#{2,3} /.test(lines[0])) {
+      const lvl = lines[0].startsWith('### ') ? 3 : 2;
+      out.push(`<h${lvl}>${inlineMd(lines[0].replace(/^#{2,3} /, ''))}</h${lvl}>`);
+      if (lines.length > 1) out.push(`<p>${inlineMd(lines.slice(1).join(' '))}</p>`);
+    } else if (lines.every(l => /^[-*] /.test(l))) {
+      out.push('<ul>' + lines.map(l => `<li>${inlineMd(l.slice(2))}</li>`).join('') + '</ul>');
+    } else if (lines.every(l => /^\d+[.)] /.test(l))) {
+      out.push('<ol>' + lines.map(l => `<li>${inlineMd(l.replace(/^\d+[.)] /, ''))}</li>`).join('') + '</ol>');
+    } else if (lines.every(l => /^>/.test(l))) {
+      out.push(`<blockquote><p>${inlineMd(lines.map(l => l.replace(/^>\s?/, '')).join(' '))}</p></blockquote>`);
+    } else if (/^!\[[^\]]*\]\([^)\s]+\)$/.test(block)) {
+      out.push(`<figure>${inlineMd(block)}</figure>`);
+    } else {
+      out.push(`<p>${lines.map(inlineMd).join('<br>')}</p>`);
+    }
+  });
+  return out.join('\n');
 }
 const easternDateKey = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); // YYYY-MM-DD
 const longDate = d => new Date(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' });
@@ -375,11 +404,11 @@ const longDate = d => new Date(d).toLocaleDateString('en-US', { month: 'long', d
 app.get('/blog/:slug', async (req, res) => {
   const post = await get('SELECT * FROM posts WHERE slug = ?', req.params.slug);
   const staff = !!(req.user && req.user.isStaff);
-  if (!post || ((post.status !== 'published' || new Date(post.created_at) > new Date()) && !staff)) return notFound(res);
+  if (!post || (post.status !== 'published' && !staff)) return notFound(res);
   const [comments, sameCat, recent] = await Promise.all([
     all("SELECT display_name, body, created_at FROM post_comments WHERE post_id = ? AND status = 'approved' ORDER BY created_at ASC", post.id),
-    post.category ? all("SELECT * FROM posts WHERE id != ? AND status = 'published' AND created_at <= now() AND category = ? ORDER BY created_at DESC LIMIT 3", post.id, post.category) : [],
-    all("SELECT * FROM posts WHERE id != ? AND status = 'published' AND created_at <= now() ORDER BY created_at DESC LIMIT 6", post.id)
+    post.category ? all("SELECT * FROM posts WHERE id != ? AND status = 'published' AND category = ? ORDER BY created_at DESC LIMIT 3", post.id, post.category) : [],
+    all("SELECT * FROM posts WHERE id != ? AND status = 'published' ORDER BY created_at DESC LIMIT 6", post.id)
   ]);
   const commentSent = req.session.commentSent === post.id;
   if (commentSent) delete req.session.commentSent;
@@ -387,9 +416,7 @@ app.get('/blog/:slug', async (req, res) => {
   const related = sameCat.slice();
   for (const p of recent) { if (related.length >= 3) break; if (!related.some(r => r.id === p.id)) related.push(p); }
   res.render('post', {
-    title: post.seo_title || post.title, description: post.meta_description || post.excerpt, post, commentSent,
-    tags: (post.tags || '').split(',').map(t => t.trim()).filter(Boolean),
-    headJson: headJsonScript(post.head_json), scheduled: new Date(post.created_at) > new Date(),
+    title: post.title, description: post.excerpt, post, commentSent,
     bodyHtml: renderPostBody(post.body),
     dateLabel: longDate(post.created_at), dateHref: '/blog?date=' + easternDateKey(post.created_at),
     topic: (BLOG_CATEGORIES.find(c => c.slug === post.category) || null),
@@ -640,14 +667,14 @@ app.post('/contact', async (req, res) => {
 
 
 // ---------- admin ----------
-require('./admin')(app, { flash, slugify, uniqueSlug, savePhoto, parseGroups, notFound, upload, csrfOk, fmtQty, renderPostBody, sanitizePostHtml, htmlToText });
+require('./admin')(app, { flash, slugify, uniqueSlug, savePhoto, parseGroups, notFound, upload, csrfOk, fmtQty });
 
 // ---------- RSS ----------
 app.get('/feed.xml', async (req, res) => {
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const recipes = (await all("SELECT slug, title, description, created_at FROM recipes WHERE status = 'published' ORDER BY created_at DESC LIMIT 20"))
     .map(r => ({ ...r, link: `${SITE_URL}/recipes/${r.slug}` }));
-  const posts = (await all("SELECT slug, title, excerpt AS description, created_at FROM posts WHERE status = 'published' AND created_at <= now() ORDER BY created_at DESC LIMIT 20"))
+  const posts = (await all("SELECT slug, title, excerpt AS description, created_at FROM posts WHERE status = 'published' ORDER BY created_at DESC LIMIT 20"))
     .map(p => ({ ...p, link: `${SITE_URL}/blog/${p.slug}` }));
   const items = [...recipes, ...posts].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 30);
   res.type('application/rss+xml').send(`<?xml version="1.0" encoding="UTF-8"?>

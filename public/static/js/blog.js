@@ -166,7 +166,6 @@
       const q = new URLSearchParams({ offset: String(offset), limit: String(limit) });
       if (feed.dataset.category) q.set('category', feed.dataset.category);
       if (feed.dataset.date) q.set('date', feed.dataset.date);
-      if (feed.dataset.tag) q.set('tag', feed.dataset.tag);
       const res = await fetch('/api/posts?' + q);
       if (!res.ok) throw new Error('fetch failed');
       const data = await res.json();

@@ -149,11 +149,6 @@ CREATE TABLE IF NOT EXISTS post_comments (
   reviewed_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS post_comments_post_status ON post_comments (post_id, status);
-ALTER TABLE posts ADD COLUMN IF NOT EXISTS seo_title TEXT NOT NULL DEFAULT '';
-ALTER TABLE posts ADD COLUMN IF NOT EXISTS meta_description TEXT NOT NULL DEFAULT '';
-ALTER TABLE posts ADD COLUMN IF NOT EXISTS categories TEXT NOT NULL DEFAULT '';
-ALTER TABLE posts ADD COLUMN IF NOT EXISTS tags TEXT NOT NULL DEFAULT '';
-ALTER TABLE posts ADD COLUMN IF NOT EXISTS head_json TEXT NOT NULL DEFAULT '';
 UPDATE posts SET category = 'varieties' WHERE category = '' AND slug = 'which-apple-for-which-job-a-no-nonsense-field-guide';
 UPDATE posts SET category = 'kitchen-tests' WHERE category = '' AND slug = 'how-to-keep-cut-apples-from-browning';
 UPDATE posts SET category = 'orchard-trips' WHERE category = '' AND slug = 'a-weekend-at-the-cider-mill';
