@@ -294,12 +294,70 @@ app.get('/recipes/:slug', async (req, res) => {
   res.render('recipe', { title: recipe.title, description: recipe.description, recipe, locked, ratings, summary, mine, isFav, related });
 });
 
+// ---------- blog archive (works like the Totally Gone Bananas archive) ----------
+const BLOG_CAROUSEL = 5;          // featured coverflow when unfiltered
+const BLOG_FIRST_GRID = 30;       // first screen under the carousel: 10 rows of 3
+const BLOG_PAGE = 9;              // later desktop pages: 3 rows of 3
+const BLOG_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// start/end of a calendar day in US Eastern time, as UTC ISO strings
+function easternDayRange(day) {
+  const noonUtc = new Date(day + 'T12:00:00Z');
+  const tzName = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', timeZoneName: 'shortOffset' })
+    .formatToParts(noonUtc).find(x => x.type === 'timeZoneName').value; // e.g. "GMT-5"
+  const m = /GMT([+-]\d+)(?::(\d+))?/.exec(tzName);
+  const offMin = m ? (parseInt(m[1], 10) * 60 + (m[2] ? Math.sign(parseInt(m[1], 10)) * parseInt(m[2], 10) : 0)) : -300;
+  const start = new Date(Date.parse(day + 'T00:00:00Z') - offMin * 60000);
+  return [start.toISOString(), new Date(start.getTime() + 864e5).toISOString()];
+}
+
+function blogFilters(q) {
+  const category = BLOG_CATEGORIES.some(c => c.slug === q.category) ? String(q.category) : '';
+  const date = BLOG_DATE_RE.test(String(q.date || '')) ? String(q.date) : '';
+  const where = ["status = 'published'"], args = [];
+  if (category) { where.push('category = ?'); args.push(category); }
+  if (date) { const [a, b] = easternDayRange(date); where.push('created_at >= ? AND created_at < ?'); args.push(a, b); }
+  return { category, date, where: where.join(' AND '), args };
+}
+
+const blogCard = p => ({
+  slug: p.slug, title: p.title, excerpt: p.excerpt, cover: p.cover || '',
+  topic: (BLOG_CATEGORIES.find(c => c.slug === p.category) || {}).name || ''
+});
+
 app.get('/blog', async (req, res) => {
-  const category = BLOG_CATEGORIES.some(c => c.slug === req.query.category) ? req.query.category : '';
-  const posts = category
-    ? await all("SELECT * FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC", category)
-    : await all("SELECT * FROM posts WHERE status = 'published' ORDER BY created_at DESC");
-  res.render('blog', { title: 'Blog', posts, category });
+  const f = blogFilters(req.query);
+  const filtered = Boolean(f.category || f.date);
+  const fetchCount = filtered ? BLOG_FIRST_GRID : BLOG_CAROUSEL + BLOG_FIRST_GRID;
+  const [posts, countRow] = await Promise.all([
+    all(`SELECT * FROM posts WHERE ${f.where} ORDER BY created_at DESC LIMIT ${fetchCount}`, ...f.args),
+    get(`SELECT COUNT(*)::int AS n FROM posts WHERE ${f.where}`, ...f.args)
+  ]);
+  const total = countRow ? Number(countRow.n) : 0;
+  const categoryName = f.category ? (BLOG_CATEGORIES.find(c => c.slug === f.category) || {}).name : '';
+  const dateLabel = f.date ? new Date(f.date + 'T16:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }) : '';
+  let heading = 'Apples in the Wild';
+  let lede = 'Variety guides, orchard trips, kitchen experiments and apple lore. Pick a topic or dive into the latest story.';
+  if (categoryName) { heading = categoryName; lede = `Stories filed under ${categoryName}.`; }
+  else if (dateLabel) { heading = `Posts from ${dateLabel}`; lede = `Everything published on ${dateLabel} (Eastern Time).`; }
+  const cards = posts.map(blogCard);
+  const carousel = filtered ? [] : cards.slice(0, Math.min(BLOG_CAROUSEL, cards.length));
+  const grid = cards.slice(carousel.length);
+  res.render('blog', {
+    title: filtered ? heading : 'Apples in the Wild',
+    description: 'The archive: every post we’ve ever written about apples, in one place.',
+    heading, lede, filtered, total, carousel, grid,
+    category: f.category, date: f.date, nextOffset: posts.length
+  });
+});
+
+app.get('/api/posts', async (req, res) => {
+  const f = blogFilters(req.query);
+  const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
+  const limit = Math.min(30, Math.max(1, parseInt(req.query.limit, 10) || BLOG_PAGE));
+  const rows = await all(`SELECT * FROM posts WHERE ${f.where} ORDER BY created_at DESC LIMIT ${limit + 1} OFFSET ${offset}`, ...f.args);
+  res.set('Cache-Control', 'no-store');
+  res.json({ posts: rows.slice(0, limit).map(blogCard), hasMore: rows.length > limit });
 });
 app.get('/blog/:slug', async (req, res) => {
   const post = await get('SELECT * FROM posts WHERE slug = ?', req.params.slug);

@@ -1,14 +1,109 @@
 <%- include('partials/head') %>
-<section class="wrap section">
-  <h1>Apples in the wild</h1>
-  <p class="lead">Variety guides, orchard trips, kitchen experiments and the occasional rant about mealy apples.</p>
-  <% if (blogCategories.length) { %><div class="chips" style="margin-bottom:24px">
-    <a class="chip <%= !category ? 'chip-cat' : '' %>" href="/blog">All</a>
-    <% blogCategories.forEach(function(c){ %><a class="chip <%= category === c.slug ? 'chip-cat' : '' %>" href="/blog?category=<%= c.slug %>"><%= c.name %></a><% }) %>
-  </div><% } %>
-  <% if (!posts.length) { %><p class="empty">No posts here yet.</p><% } %>
-  <div class="post-list"><% posts.forEach(function(p){ %>
-    <article class="post-card"><p class="muted"><%= fmtDate(p.created_at) %></p><h2><a href="/blog/<%= p.slug %>"><%= p.title %></a></h2><p><%= p.excerpt %></p><a href="/blog/<%= p.slug %>">Read more →</a></article>
-  <% }) %></div>
-</section>
+<script>(function(){try{if(window.matchMedia('(max-width: 900px)').matches){document.documentElement.setAttribute('data-blog-mobile','')}}catch(e){}})();</script>
+<div class="wrap blog-index">
+  <header class="blog-archive-hero">
+    <div class="blog-archive-copy">
+      <p class="blog-archive-kicker" aria-hidden="true">The archive</p>
+      <h1><%= heading %></h1>
+      <p class="lede"><%= lede %></p>
+      <% if (filtered) { %><p class="blog-archive-reset"><a class="btn btn-ghost btn-small" href="/blog">View all posts</a></p><% } %>
+    </div>
+    <div class="blog-archive-slide">
+      <%# IMAGE PLACEHOLDER: replace this div with <img src="/static/img/blog-hero.webp" alt="" width="920" height="520"> %>
+      <div class="blog-archive-ph" role="img" aria-label="Image coming soon">
+        <span>Image goes here</span>
+        <small>Mascot cut-out, about 920 × 520</small>
+      </div>
+    </div>
+  </header>
+
+  <% if (!filtered && total > 0) { %>
+  <p class="blog-archive-count blog-archive-count-foot">
+    <span class="sr"><%= total %> <%= total === 1 ? 'story' : 'stories' %> ripe for the picking</span>
+    <span aria-hidden="true" class="blog-archive-count-visual">
+      <span class="flip-counter" data-flip-value="<%= total %>" data-flip-key="blog-archive-story-count"></span>
+      <span class="blog-archive-count-label"><%= total === 1 ? 'story' : 'stories' %> ripe for the picking</span>
+    </span>
+  </p>
+  <% } %>
+
+  <% if (!carousel.length && !grid.length) { %>
+    <div class="empty">
+      <p><%= filtered ? 'No posts match this filter.' : 'No posts yet. Check back soon.' %></p>
+      <% if (filtered) { %><a class="btn btn-red" href="/blog">Back to the archive</a><% } %>
+    </div>
+  <% } else { %>
+    <% if (carousel.length) { %>
+    <section class="blog-coverflow-wrap" aria-labelledby="blog-featured-h">
+      <h2 id="blog-featured-h" class="sr">Featured stories</h2>
+      <div class="blog-coverflow" tabindex="0" data-coverflow>
+        <% if (carousel.length > 1) { %><button type="button" class="blog-coverflow-nav prev" aria-label="Previous story">‹</button><% } %>
+        <% carousel.forEach(function(p, i){ %>
+        <article class="blog-coverflow-slide" data-i="<%= i %>">
+          <a href="/blog/<%= p.slug %>" class="blog-coverflow-link" data-title="<%= p.title %>">
+            <% if (p.cover) { %><img src="<%= p.cover %>" alt="" width="1200" height="675" <%- i === 0 ? 'fetchpriority="high"' : 'loading="lazy"' %>><% } else { %><span class="blog-coverflow-ph"></span><% } %>
+            <span class="blog-coverflow-shade" aria-hidden="true"></span>
+            <span class="blog-coverflow-copy" aria-hidden="true">
+              <% if (p.topic) { %><span class="blog-coverflow-topic"><%= p.topic %></span><% } %>
+              <span class="blog-coverflow-title"><%= p.title %></span>
+              <span class="blog-coverflow-cta">Read more</span>
+            </span>
+          </a>
+        </article>
+        <% }) %>
+        <% if (carousel.length > 1) { %><button type="button" class="blog-coverflow-nav next" aria-label="Next story">›</button><% } %>
+      </div>
+    </section>
+    <% } %>
+
+    <section class="blog-read-more" aria-labelledby="blog-read-more-h">
+      <h2 id="blog-read-more-h" class="sr">Read more</h2>
+      <% if (blogCategories.length && !date) { %>
+        <div class="blog-category-mobile">
+          <label for="blog-category">Category</label>
+          <select id="blog-category" class="blog-category-select" data-blog-category>
+            <option value="">Choose a category</option>
+            <% blogCategories.forEach(function(c){ %><option value="<%= c.slug %>"<%= category === c.slug ? ' selected' : '' %>><%= c.name %></option><% }) %>
+          </select>
+        </div>
+        <div class="blog-read-filters">
+          <div class="filter-pills-expand" data-pills>
+            <div class="filter-pills-body" id="blog-topic-pills">
+              <div class="filter-pills-content">
+                <nav class="blog-topic-nav" aria-label="Browse by topic">
+                  <a class="blog-topic" href="/blog"<%- !category ? ' aria-current="page"' : '' %>>All stories</a>
+                  <% blogCategories.forEach(function(c){ %><a class="blog-topic" href="/blog?category=<%= encodeURIComponent(c.slug) %>"<%- category === c.slug ? ' aria-current="page"' : '' %>><%= c.name %></a><% }) %>
+                </nav>
+              </div>
+            </div>
+            <button type="button" class="filter-pills-toggle" aria-expanded="false" aria-controls="blog-topic-pills" aria-label="Show more categories" hidden><span class="filter-pills-toggle-text" aria-hidden="true">more</span><span class="filter-pills-toggle-arrow" aria-hidden="true">▾</span></button>
+          </div>
+        </div>
+      <% } %>
+
+      <div class="blog-feed" data-blog-feed data-offset="<%= nextOffset %>" data-total="<%= total %>" data-category="<%= category %>" data-date="<%= date %>" data-mobile-initial="<%= carousel.length ? 0 : 1 %>">
+        <ul class="blog-cover-grid">
+          <% grid.forEach(function(p){ %>
+          <li class="blog-cover-card">
+            <a href="/blog/<%= p.slug %>" class="blog-cover-card-link">
+              <% if (p.cover) { %><img src="<%= p.cover %>" alt="" width="800" height="600" loading="lazy"><% } else { %><span class="blog-cover-card-ph"></span><% } %>
+              <span class="blog-cover-card-shade" aria-hidden="true"></span>
+              <span class="blog-cover-card-copy">
+                <span class="blog-cover-card-title"><%= p.title %></span>
+                <% if (p.topic) { %><span class="blog-cover-card-topic"><%= p.topic %></span><% } %>
+                <% if (p.excerpt) { %><span class="blog-cover-card-excerpt"><%= p.excerpt %></span><% } %>
+              </span>
+            </a>
+          </li>
+          <% }) %>
+        </ul>
+        <div class="blog-feed-sentinel" aria-hidden="true"></div>
+        <% if (nextOffset < total) { %><div class="blog-feed-more"><button type="button" class="btn btn-load-more">Load more</button></div><% } %>
+        <p class="blog-feed-status" role="status" hidden>Loading more posts…</p>
+      </div>
+    </section>
+  <% } %>
+  <div style="height:3rem"></div>
+</div>
+<script src="/static/js/blog.js" defer></script>
 <%- include('partials/foot') %>
