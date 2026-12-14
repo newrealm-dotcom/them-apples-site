@@ -516,3 +516,22 @@ html.header-scrolled .rf-toc { top: 92px; }
   .hero h1 { font-size: clamp(2.6rem, 4.4vw, 4rem); }
 }
 .admin-hr { border: 0; border-top: 2px dashed var(--border); margin: 2rem 0; }
+
+/* Recipes page grid: 4 per row on desktop, 3 on tablets, 2 on phones */
+#recipe-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
+@media (max-width: 1023px) { #recipe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; } }
+@media (max-width: 767px) {
+  #recipe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  #recipe-grid .card { border-width: 2.5px; border-radius: 16px; box-shadow: 4px 4px 0 var(--brown); }
+  #recipe-grid .card-media { border-bottom-width: 2.5px; }
+  #recipe-grid .card-body { padding: 10px 11px 12px; gap: 6px; }
+  #recipe-grid .card h3 { font-size: .98rem; }
+  #recipe-grid .card p { font-size: .82rem; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  #recipe-grid .card-tags { display: none; }
+  #recipe-grid .card-badge { top: 7px; left: 7px; padding: 2px 8px; font-size: .62rem; }
+  #recipe-grid .card-fav { width: 34px; height: 34px; top: 6px; right: 6px; }
+  #recipe-grid .card-fav-form { top: 6px; right: 6px; }
+  #recipe-grid .card-fav svg { width: 17px; height: 17px; }
+  #recipe-grid .card-cat { left: 7px; bottom: 7px; padding: 2px 8px; font-size: .68rem; max-width: calc(100% - 14px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #recipe-grid .card-open { padding: 6px 14px; font-size: .72rem; }
+}
