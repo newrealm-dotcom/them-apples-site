@@ -72,6 +72,9 @@ function renderPostBody(body) {
 }
 
 const sanitizePostHtml = html => sanitizeHtml(String(html || ''), SANITIZE);
-const htmlToText = html => sanitizeHtml(String(html || ''), { allowedTags: [], allowedAttributes: {} }).replace(/\s+/g, ' ').trim();
+// plain text from HTML; block ends become spaces so "<h2>A</h2><p>B</p>" reads "A B", and entities are decoded
+const htmlToText = html => sanitizeHtml(String(html || '').replace(/<\/(p|h[1-6]|li|blockquote|figure|div|tr)>|<br\s*\/?>/gi, '$& '), { allowedTags: [], allowedAttributes: {} })
+  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/\s+/g, ' ').trim();
 
 module.exports = { renderPostBody, sanitizePostHtml, htmlToText, escHtml };

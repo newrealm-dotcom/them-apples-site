@@ -990,7 +990,7 @@ article.blog-post { padding-top: 25px; }
   .admin-bulk-actions { margin-left: 0; }
 }
 
-.post-editor { max-width: 860px; display: grid; gap: 22px; }
+.post-editor { width: 100%; max-width: none; display: grid; gap: 22px; }
 .post-editor .f { display: grid; gap: 6px; margin: 0; border: 0; padding: 0; min-width: 0; }
 .post-editor .f > label, .post-editor .f-label, .post-editor legend { font-weight: 800; }
 .post-editor legend { padding: 0; margin-bottom: 6px; }
