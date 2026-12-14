@@ -1,0 +1,31 @@
+<%- include('partials/head') %>
+<section class="wrap narrow section auth">
+  <img src="/static/img/logo-small.png" alt="" width="96" height="96">
+  <div class="tabs" role="tablist">
+    <a role="tab" aria-selected="<%= intent === 'join' %>" href="/login?intent=join&next=<%= encodeURIComponent(next) %>">Join free</a>
+    <a role="tab" aria-selected="<%= intent === 'login' %>" href="/login?next=<%= encodeURIComponent(next) %>">Log in</a>
+  </div>
+  <% if (error) { %><div class="notice notice-err" role="alert"><%= error %></div><% } %>
+  <% if (intent === 'join') { %>
+    <h1>Join the orchard</h1>
+    <ul class="perks"><li>Unlock every members-only recipe</li><li>Save favorites to your orchard</li><li>Rate recipes and share tips</li><li>Submit your own recipes</li></ul>
+    <form method="post" action="/join" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="next" value="<%= next %>">
+      <label>Email<input type="email" name="email" required autocomplete="email" value="<%= form.email || '' %>"></label>
+      <label>Username<input name="username" required pattern="[A-Za-z0-9_]{3,24}" autocomplete="username" value="<%= form.username || '' %>"></label>
+      <label>Password <small>At least 8 characters</small><input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+      <label class="check"><input type="checkbox" name="newsletter" checked> Send me the newsletter</label>
+      <button class="btn btn-red">Create my free account</button>
+      <p class="muted small">By joining you agree to our <a href="/terms">Terms</a> and <a href="/policy">Privacy Policy</a>.</p>
+    </form>
+  <% } else { %>
+    <h1>Welcome back</h1>
+    <form method="post" action="/login" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="next" value="<%= next %>">
+      <label>Email or username<input name="email" required autocomplete="username" value="<%= form.email || '' %>"></label>
+      <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+      <button class="btn btn-red">Log in</button>
+    </form>
+  <% } %>
+</section>
+<%- include('partials/foot') %>

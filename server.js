@@ -1,0 +1,458 @@
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const express = require('express');
+const cookieSession = require('cookie-session');
+const bcrypt = require('bcryptjs');
+const multer = require('multer');
+const { ready, all, get, run, CATEGORIES, CATEGORY_NAME, hydrateRecipe, searchRecipes, allTags } = require('./db');
+
+const PORT = process.env.PORT || 3000;
+const PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
+const SITE_URL = process.env.SITE_URL
+  || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : `http://localhost:${PORT}`);
+const LOCAL_UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, 'data', 'uploads');
+
+const app = express();
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+app.disable('x-powered-by');
+if (PROD) app.set('trust proxy', 1);
+
+app.use(express.urlencoded({ extended: false, limit: '200kb' }));
+app.use(express.json({ limit: '50kb' }));
+app.use(cookieSession({
+  name: 'apples',
+  secret: process.env.SESSION_SECRET || (PROD ? undefined : 'dev-only-change-me'),
+  sameSite: 'lax',
+  httpOnly: true,
+  secure: PROD,
+  maxAge: 1000 * 60 * 60 * 24 * 30,
+}));
+
+// Static files. On Vercel, public/ is served by the CDN and express.static is skipped.
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', extensions: ['html'] }));
+if (!process.env.BLOB_READ_WRITE_TOKEN) app.use('/uploads', express.static(LOCAL_UPLOAD_DIR, { maxAge: '7d' }));
+app.get('/healthz', (req, res) => res.type('text').send('ok'));
+app.get('/game', (req, res) => res.redirect(301, '/game.html'));
+
+// ---------- request helpers ----------
+app.use(async (req, res, next) => {
+  await ready();
+  if (!req.session.csrf) req.session.csrf = crypto.randomBytes(16).toString('hex');
+  const user = req.session.userId
+    ? await get('SELECT id, email, username, is_admin, bio, created_at FROM users WHERE id = ?', req.session.userId)
+    : null;
+  if (req.session.userId && !user) req.session.userId = null;
+  req.user = user || null;
+  res.locals.user = req.user;
+  res.locals.csrf = req.session.csrf;
+  res.locals.path = req.path;
+  res.locals.categories = CATEGORIES;
+  res.locals.flash = req.session.flash || null;
+  req.session.flash = null;
+  res.locals.fmtTime = fmtTime;
+  res.locals.fmtDate = fmtDate;
+  res.locals.fmtQty = fmtQty;
+  next();
+});
+
+// CSRF check on every form/JSON write (multipart routes check after parsing)
+function csrfOk(req) {
+  const token = (req.body && req.body._csrf) || req.get('x-csrf-token');
+  return typeof token === 'string' && token === req.session.csrf;
+}
+app.use((req, res, next) => {
+  if (req.method !== 'POST' || req.is('multipart/form-data')) return next();
+  if (!csrfOk(req)) return res.status(403).render('error', { title: 'Expired form', message: 'That form expired. Go back, refresh, and try again.' });
+  next();
+});
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function flash(req, type, text) { req.session.flash = { type, text }; }
+function requireUser(req, res, next) {
+  if (req.user) return next();
+  res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
+}
+function requireAdmin(req, res, next) {
+  if (req.user && req.user.is_admin) return next();
+  res.status(404).render('error', { title: 'Not found', message: 'That page fell off the tree.' });
+}
+function safeNext(n, fallback = '/profile') { return typeof n === 'string' && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\') ? n : fallback; }
+function fmtTime(min) {
+  if (!min) return '—';
+  const h = Math.floor(min / 60), m = min % 60;
+  return [h ? `${h} hr` : '', m ? `${m} min` : ''].filter(Boolean).join(' ');
+}
+function fmtDate(d) {
+  return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+function fmtQty(q) {
+  if (q === null || q === undefined || q === '') return '';
+  const n = Number(q);
+  if (Number.isNaN(n)) return String(q);
+  const whole = Math.floor(n), frac = n - whole;
+  if (frac > 0.96) return String(whole + 1);
+  if (frac < 0.04) return String(whole);
+  const hit = [[0.125, '⅛'], [0.25, '¼'], [0.333, '⅓'], [0.5, '½'], [0.667, '⅔'], [0.75, '¾']].find(([v]) => Math.abs(frac - v) < 0.04);
+  if (hit) return (whole ? whole : '') + hit[1];
+  return String(Math.round(n * 100) / 100);
+}
+function slugify(s) {
+  return s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'recipe';
+}
+async function uniqueSlug(base) {
+  let slug = base, i = 2;
+  while (await get('SELECT 1 FROM recipes WHERE slug = ?', slug)) slug = `${base}-${i++}`;
+  return slug;
+}
+async function recipeOfTheDay() {
+  const free = await all("SELECT * FROM recipes WHERE status = 'published' AND premium = 0 ORDER BY id");
+  if (!free.length) return null;
+  const day = Math.floor(Date.now() / 86400000);
+  return hydrateRecipe(free[day % free.length]);
+}
+const notFound = res => res.status(404).render('error', { title: 'Not found', message: 'That page fell off the tree. Try the recipes instead.' });
+
+// ---------- pages ----------
+app.get('/', async (req, res) => {
+  const fresh = (await searchRecipes({ limit: 6 })).recipes;
+  const posts = await all('SELECT * FROM posts ORDER BY created_at DESC LIMIT 3');
+  res.render('home', { title: null, fresh, posts, rotd: await recipeOfTheDay() });
+});
+
+app.get('/recipes', async (req, res) => {
+  const PAGE = 12;
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const filters = {
+    q: String(req.query.q || '').trim().slice(0, 100),
+    category: CATEGORY_NAME[req.query.category] ? req.query.category : '',
+    tag: String(req.query.tag || '').slice(0, 40),
+    sort: String(req.query.sort || 'newest'),
+  };
+  const { total, recipes } = await searchRecipes({ ...filters, limit: PAGE, offset: (page - 1) * PAGE });
+  const favIds = req.user ? new Set((await all('SELECT recipe_id FROM favorites WHERE user_id = ?', req.user.id)).map(r => r.recipe_id)) : new Set();
+  const hasMore = page * PAGE < total;
+  if (req.query.partial) return res.render('partials/card-list', { recipes, favIds, hasMore, page });
+  res.render('recipes', { title: 'Recipes', filters, total, recipes, favIds, hasMore, page, tags: await allTags() });
+});
+
+app.get('/recipes/new', requireUser, (req, res) => {
+  res.render('recipe-new', { title: 'Share a recipe', form: {}, error: null });
+});
+
+app.get('/recipes/:slug', async (req, res) => {
+  const raw = await get('SELECT r.*, u.username AS author FROM recipes r LEFT JOIN users u ON u.id = r.author_id WHERE r.slug = ?', req.params.slug);
+  if (!raw) return notFound(res);
+  const isOwner = req.user && raw.author_id === req.user.id;
+  if (raw.status !== 'published' && !isOwner && !(req.user && req.user.is_admin)) return notFound(res);
+  const recipe = hydrateRecipe(raw);
+  const locked = !!recipe.premium && !req.user;
+  const ratings = await all(`SELECT ra.*, u.username FROM ratings ra JOIN users u ON u.id = ra.user_id
+    WHERE ra.recipe_id = ? ORDER BY ra.created_at DESC`, recipe.id);
+  const summary = await get('SELECT AVG(stars)::float8 AS avg, COUNT(*)::int AS n FROM ratings WHERE recipe_id = ?', recipe.id);
+  const mine = req.user ? ratings.find(r => r.user_id === req.user.id) : null;
+  const isFav = req.user ? !!(await get('SELECT 1 FROM favorites WHERE user_id = ? AND recipe_id = ?', req.user.id, recipe.id)) : false;
+  const related = (await all(`SELECT * FROM recipes WHERE status = 'published' AND category = ? AND id != ? ORDER BY random() LIMIT 3`,
+    recipe.category, recipe.id)).map(hydrateRecipe);
+  res.render('recipe', { title: recipe.title, description: recipe.description, recipe, locked, ratings, summary, mine, isFav, related });
+});
+
+app.get('/blog', async (req, res) => {
+  res.render('blog', { title: 'Blog', posts: await all('SELECT * FROM posts ORDER BY created_at DESC') });
+});
+app.get('/blog/:slug', async (req, res) => {
+  const post = await get('SELECT * FROM posts WHERE slug = ?', req.params.slug);
+  if (!post) return notFound(res);
+  const more = await all('SELECT * FROM posts WHERE id != ? ORDER BY created_at DESC LIMIT 2', post.id);
+  res.render('post', { title: post.title, description: post.excerpt, post, more });
+});
+
+app.get('/our-faves', async (req, res) => {
+  const faves = await all('SELECT * FROM faves ORDER BY kind, id');
+  const top = (await searchRecipes({ sort: 'top', limit: 3 })).recipes;
+  res.render('faves', { title: 'Our Faves', faves, top });
+});
+app.get('/about', (req, res) => res.render('about', { title: 'About' }));
+app.get('/grow-zones', (req, res) => res.render('zones', { title: 'Apple Growing Zones' }));
+app.get('/merch', (req, res) => res.render('merch', { title: 'Merch' }));
+app.get('/terms', (req, res) => res.render('legal', { title: 'Terms of Use', kind: 'terms' }));
+app.get('/policy', (req, res) => res.render('legal', { title: 'Privacy Policy', kind: 'policy' }));
+
+// ---------- auth ----------
+app.get('/login', (req, res) => {
+  if (req.user) return res.redirect('/profile');
+  const join = req.query.intent === 'join';
+  res.render('login', { title: join ? 'Join the orchard' : 'Log in', intent: join ? 'join' : 'login', next: safeNext(req.query.next), error: null, form: {} });
+});
+
+app.post('/login', async (req, res) => {
+  const id = String(req.body.email || '').trim();
+  const password = String(req.body.password || '');
+  const next = safeNext(req.body.next);
+  const user = await get('SELECT * FROM users WHERE lower(email) = lower(?) OR lower(username) = lower(?)', id, id);
+  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+    return res.status(401).render('login', { title: 'Log in', intent: 'login', next, error: 'That email and password don’t match.', form: { email: id } });
+  }
+  req.session.userId = user.id;
+  flash(req, 'ok', `Welcome back, ${user.username}!`);
+  res.redirect(next);
+});
+
+app.post('/join', async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const username = String(req.body.username || '').trim();
+  const password = String(req.body.password || '');
+  const next = safeNext(req.body.next);
+  let error = null;
+  if (!EMAIL_RE.test(email)) error = 'Enter a valid email address.';
+  else if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) error = 'Usernames are 3 to 24 letters, numbers or underscores.';
+  else if (password.length < 8) error = 'Passwords need at least 8 characters.';
+  else if (await get('SELECT 1 FROM users WHERE lower(email) = ?', email)) error = 'There’s already an account with that email. Try logging in.';
+  else if (await get('SELECT 1 FROM users WHERE lower(username) = lower(?)', username)) error = 'That username is taken.';
+  if (error) return res.status(400).render('login', { title: 'Join the orchard', intent: 'join', next, error, form: { email, username } });
+  const row = await get('INSERT INTO users (email, username, password_hash) VALUES (?, ?, ?) RETURNING id', email, username, bcrypt.hashSync(password, 10));
+  if (req.body.newsletter) await run('INSERT INTO subscribers (email) VALUES (?) ON CONFLICT DO NOTHING', email);
+  req.session.userId = row.id;
+  flash(req, 'ok', `Welcome to the orchard, ${username}! Every recipe is unlocked now.`);
+  res.redirect(next);
+});
+
+app.post('/logout', (req, res) => {
+  req.session = null;
+  res.redirect('/');
+});
+
+// ---------- member features ----------
+app.get('/profile', requireUser, async (req, res) => {
+  const favorites = (await all(`SELECT r.* FROM favorites f JOIN recipes r ON r.id = f.recipe_id
+    WHERE f.user_id = ? AND r.status = 'published' ORDER BY f.created_at DESC`, req.user.id)).map(hydrateRecipe);
+  const made = await all(`SELECT ra.*, r.title, r.slug FROM ratings ra JOIN recipes r ON r.id = ra.recipe_id
+    WHERE ra.user_id = ? ORDER BY ra.created_at DESC`, req.user.id);
+  const submitted = (await all('SELECT * FROM recipes WHERE author_id = ? ORDER BY created_at DESC', req.user.id)).map(hydrateRecipe);
+  const subscribed = !!(await get('SELECT 1 FROM subscribers WHERE email = lower(?)', req.user.email));
+  const best = (await get('SELECT MAX(score) AS s FROM scores WHERE user_id = ?', req.user.id)).s;
+  res.render('profile', { title: 'My Orchard', favorites, made, submitted, subscribed, best });
+});
+
+app.post('/profile', requireUser, async (req, res) => {
+  await run('UPDATE users SET bio = ? WHERE id = ?', String(req.body.bio || '').slice(0, 280), req.user.id);
+  if (req.body.newsletter) await run('INSERT INTO subscribers (email) VALUES (lower(?)) ON CONFLICT DO NOTHING', req.user.email);
+  else await run('DELETE FROM subscribers WHERE email = lower(?)', req.user.email);
+  flash(req, 'ok', 'Profile saved.');
+  res.redirect('/profile');
+});
+
+app.post('/recipes/:slug/favorite', requireUser, async (req, res) => {
+  const r = await get("SELECT id FROM recipes WHERE slug = ? AND status = 'published'", req.params.slug);
+  if (!r) return notFound(res);
+  const exists = await get('SELECT 1 FROM favorites WHERE user_id = ? AND recipe_id = ?', req.user.id, r.id);
+  if (exists) await run('DELETE FROM favorites WHERE user_id = ? AND recipe_id = ?', req.user.id, r.id);
+  else await run('INSERT INTO favorites (user_id, recipe_id) VALUES (?, ?) ON CONFLICT DO NOTHING', req.user.id, r.id);
+  if ((req.get('accept') || '').includes('application/json')) return res.json({ favorite: !exists });
+  res.redirect(`/recipes/${req.params.slug}`);
+});
+
+app.post('/recipes/:slug/rate', requireUser, async (req, res) => {
+  const r = await get("SELECT id FROM recipes WHERE slug = ? AND status = 'published'", req.params.slug);
+  if (!r) return notFound(res);
+  const stars = parseInt(req.body.stars, 10);
+  if (!(stars >= 1 && stars <= 5)) {
+    flash(req, 'err', 'Pick from 1 to 5 apples.');
+    return res.redirect(`/recipes/${req.params.slug}#made-it`);
+  }
+  const tip = String(req.body.tip || '').trim().slice(0, 600);
+  await run(`INSERT INTO ratings (user_id, recipe_id, stars, tip) VALUES (?, ?, ?, ?)
+    ON CONFLICT (user_id, recipe_id) DO UPDATE SET stars = excluded.stars, tip = excluded.tip, created_at = now()`,
+    req.user.id, r.id, stars, tip);
+  flash(req, 'ok', 'Thanks for telling us how it went!');
+  res.redirect(`/recipes/${req.params.slug}#made-it`);
+});
+
+// ---------- recipe submission with photo ----------
+// Photos go to Vercel Blob when BLOB_READ_WRITE_TOKEN is set, otherwise to a local folder.
+// Vercel caps request bodies at 4.5 MB, so photos are limited to 4 MB.
+const IMAGE_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 4 * 1024 * 1024, files: 1, fields: 30 },
+  fileFilter: (req, file, cb) => cb(null, !!IMAGE_TYPES[file.mimetype]),
+});
+function looksLikeImage(buf) {
+  const hex = buf.subarray(0, 12).toString('hex');
+  return hex.startsWith('ffd8ff') || hex.startsWith('89504e47') || (hex.startsWith('52494646') && buf.subarray(8, 12).toString() === 'WEBP');
+}
+async function savePhoto(file) {
+  if (!file || !looksLikeImage(file.buffer)) return '';
+  const name = crypto.randomBytes(12).toString('hex') + IMAGE_TYPES[file.mimetype];
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const { put } = require('@vercel/blob');
+    const blob = await put(`recipes/${name}`, file.buffer, { access: 'public', contentType: file.mimetype });
+    return blob.url;
+  }
+  fs.mkdirSync(LOCAL_UPLOAD_DIR, { recursive: true });
+  fs.writeFileSync(path.join(LOCAL_UPLOAD_DIR, name), file.buffer);
+  return `/uploads/${name}`;
+}
+
+// Text format: lines become items; a line starting with "## " starts a new group.
+// Ingredient lines like "2 1/2 cups flour" split into qty / unit / name.
+const UNITS = ['cup', 'cups', 'tbsp', 'tsp', 'tablespoon', 'tablespoons', 'teaspoon', 'teaspoons', 'oz', 'ounce', 'ounces', 'lb', 'lbs', 'pound', 'pounds', 'g', 'kg', 'ml', 'l', 'pinch', 'clove', 'cloves', 'stick', 'sticks', 'large', 'medium', 'small', 'can', 'cans', 'quart', 'quarts', 'pint', 'pints'];
+function parseQty(s) {
+  const map = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125 };
+  const parts = s.split(/\s+/);
+  let total = 0, used = 0;
+  for (const part of parts) {
+    if (/^\d+$/.test(part) || /^\d*\.\d+$/.test(part)) total += parseFloat(part);
+    else if (/^\d+\/[1-9]\d*$/.test(part)) { const [a, b] = part.split('/'); total += a / b; }
+    else if (/^\d*[½¼¾⅓⅔⅛]$/.test(part)) total += (parseInt(part, 10) || 0) + map[part.slice(-1)];
+    else break;
+    used++;
+  }
+  return used ? { qty: Math.round(total * 1000) / 1000, rest: parts.slice(used).join(' ') } : { qty: null, rest: s };
+}
+function parseGroups(text, isIngredients) {
+  const key = isIngredients ? 'items' : 'steps';
+  const groups = [];
+  let cur = null;
+  for (const line of String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 120)) {
+    if (line.startsWith('## ')) { cur = { group: line.slice(3).trim().slice(0, 60), [key]: [] }; groups.push(cur); continue; }
+    if (!cur) { cur = { group: '', [key]: [] }; groups.push(cur); }
+    if (isIngredients) {
+      const { qty, rest } = parseQty(line.replace(/^[-*•]\s*/, ''));
+      const words = rest.split(/\s+/);
+      const unit = qty !== null && UNITS.includes((words[0] || '').toLowerCase()) ? words.shift() : '';
+      cur.items.push({ qty, unit, name: words.join(' ').slice(0, 200) });
+    } else cur.steps.push(line.replace(/^\d+[.)]\s*/, '').slice(0, 1000));
+  }
+  return groups.filter(g => g[key].length);
+}
+
+app.post('/recipes/new', requireUser, (req, res, next) => {
+  upload.single('photo')(req, res, async err => {
+    try {
+      if (!csrfOk(req)) return res.status(403).render('error', { title: 'Expired form', message: 'That form expired. Go back, refresh, and try again.' });
+      const b = req.body || {};
+      const fail = msg => res.status(400).render('recipe-new', { title: 'Share a recipe', form: b, error: msg });
+      if (err) return fail(err.code === 'LIMIT_FILE_SIZE' ? 'Photos can be up to 4 MB.' : 'That photo couldn’t be uploaded.');
+      const title = String(b.title || '').trim().slice(0, 120);
+      const ingredients = parseGroups(b.ingredients, true);
+      const steps = parseGroups(b.steps, false);
+      if (title.length < 3) return fail('Give your recipe a name.');
+      if (!CATEGORY_NAME[b.category]) return fail('Pick a category.');
+      if (!ingredients.length) return fail('Add at least one ingredient.');
+      if (!steps.length) return fail('Add at least one step.');
+      const tags = String(b.tags || '').split(',').map(t => t.trim().toLowerCase().slice(0, 30)).filter(Boolean).slice(0, 10).join(', ');
+      const int = (v, d, max) => Math.min(max, Math.max(0, parseInt(v, 10) || d));
+      const status = req.user.is_admin ? 'published' : 'pending';
+      const slug = await uniqueSlug(slugify(title));
+      const image = await savePhoto(req.file);
+      await run(`INSERT INTO recipes (slug, title, description, category, tags, best_apple, difficulty, serves, prep_min, cook_min,
+        ingredients, steps, notes, image, status, author_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        slug, title, String(b.description || '').trim().slice(0, 400), b.category, tags, String(b.best_apple || '').trim().slice(0, 80),
+        Math.min(3, Math.max(1, parseInt(b.difficulty, 10) || 1)), int(b.serves, 4, 100) || 1, int(b.prep_min, 0, 1440), int(b.cook_min, 0, 1440),
+        JSON.stringify(ingredients), JSON.stringify(steps), String(b.notes || '').trim().slice(0, 1000), image, status, req.user.id);
+      flash(req, 'ok', status === 'published' ? 'Recipe published!' : 'Thanks! Your recipe is in the review basket. We’ll publish it once it’s checked.');
+      res.redirect(`/recipes/${slug}`);
+    } catch (e) { next(e); }
+  });
+});
+
+// ---------- newsletter + contact ----------
+app.post('/subscribe', async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) flash(req, 'err', 'That email doesn’t look right.');
+  else {
+    await run('INSERT INTO subscribers (email) VALUES (?) ON CONFLICT DO NOTHING', email);
+    flash(req, 'ok', 'You’re on the list. Fresh picks are headed your way.');
+  }
+  res.redirect(safeNext(req.body.back, '/') + '#newsletter');
+});
+
+app.post('/contact', async (req, res) => {
+  const name = String(req.body.name || '').trim().slice(0, 100);
+  const email = String(req.body.email || '').trim().slice(0, 200);
+  const body = String(req.body.message || '').trim().slice(0, 4000);
+  if (req.body.website) return res.redirect('/about#contact'); // honeypot
+  if (!name || !EMAIL_RE.test(email) || body.length < 5) {
+    flash(req, 'err', 'Please fill in your name, a valid email and a message.');
+  } else {
+    await run('INSERT INTO messages (name, email, body) VALUES (?, ?, ?)', name, email, body);
+    flash(req, 'ok', 'Message received. We’ll get back to you soon.');
+  }
+  res.redirect('/about#contact');
+});
+
+// ---------- game leaderboard ----------
+app.get('/api/scores', async (req, res) => {
+  res.json(await all(`SELECT MAX(name) AS name, MAX(score) AS score FROM scores
+    GROUP BY COALESCE(user_id::text, 'guest:' || name) ORDER BY score DESC LIMIT 10`));
+});
+app.post('/api/scores', async (req, res) => {
+  const score = parseInt(req.body.score, 10);
+  if (!(score >= 0 && score < 100000)) return res.status(400).json({ error: 'bad score' });
+  const name = req.user ? req.user.username : (String(req.body.name || 'Guest').replace(/[^\w ]/g, '').slice(0, 16) || 'Guest');
+  await run('INSERT INTO scores (user_id, name, score) VALUES (?, ?, ?)', req.user ? req.user.id : null, name, score);
+  res.json({ ok: true });
+});
+app.get('/api/session', (req, res) => res.json({ csrf: req.session.csrf, user: req.user ? req.user.username : null }));
+
+// ---------- admin ----------
+app.get('/admin', requireAdmin, async (req, res) => {
+  const pending = (await all(`SELECT r.*, u.username AS author FROM recipes r LEFT JOIN users u ON u.id = r.author_id
+    WHERE r.status = 'pending' ORDER BY r.created_at`)).map(hydrateRecipe);
+  const messages = await all('SELECT * FROM messages ORDER BY created_at DESC LIMIT 50');
+  const count = async sql => (await get(sql)).n;
+  const stats = {
+    users: await count('SELECT COUNT(*)::int AS n FROM users'),
+    recipes: await count("SELECT COUNT(*)::int AS n FROM recipes WHERE status = 'published'"),
+    subscribers: await count('SELECT COUNT(*)::int AS n FROM subscribers'),
+    ratings: await count('SELECT COUNT(*)::int AS n FROM ratings'),
+  };
+  res.render('admin', { title: 'Admin', pending, messages, stats });
+});
+app.post('/admin/recipes/:id', requireAdmin, async (req, res) => {
+  const id = parseInt(req.params.id, 10) || 0;
+  const action = req.body.action;
+  if (action === 'approve') await run("UPDATE recipes SET status = 'published', created_at = now() WHERE id = ?", id);
+  else if (action === 'reject') await run("UPDATE recipes SET status = 'rejected' WHERE id = ?", id);
+  else if (action === 'premium') await run('UPDATE recipes SET premium = 1 - premium WHERE id = ?', id);
+  flash(req, 'ok', 'Updated.');
+  res.redirect('/admin');
+});
+app.get('/admin/subscribers.csv', requireAdmin, async (req, res) => {
+  const rows = await all('SELECT email, created_at FROM subscribers ORDER BY created_at');
+  res.type('text/csv').attachment('subscribers.csv')
+    .send('email,subscribed_at\n' + rows.map(r => `${r.email},${new Date(r.created_at).toISOString()}`).join('\n'));
+});
+
+// ---------- RSS ----------
+app.get('/feed.xml', async (req, res) => {
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const recipes = (await all("SELECT slug, title, description, created_at FROM recipes WHERE status = 'published' ORDER BY created_at DESC LIMIT 20"))
+    .map(r => ({ ...r, link: `${SITE_URL}/recipes/${r.slug}` }));
+  const posts = (await all('SELECT slug, title, excerpt AS description, created_at FROM posts ORDER BY created_at DESC LIMIT 20'))
+    .map(p => ({ ...p, link: `${SITE_URL}/blog/${p.slug}` }));
+  const items = [...recipes, ...posts].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 30);
+  res.type('application/rss+xml').send(`<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+<title>How You Like Them Apples</title><link>${SITE_URL}</link>
+<description>Apple recipes, orchard stories and good-natured trash talk.</description>
+${items.map(i => `<item><title>${esc(i.title)}</title><link>${i.link}</link><guid>${i.link}</guid><description>${esc(i.description)}</description><pubDate>${new Date(i.created_at).toUTCString()}</pubDate></item>`).join('\n')}
+</channel></rss>`);
+});
+
+// ---------- errors ----------
+app.use((req, res) => notFound(res));
+app.use((err, req, res, next) => {
+  console.error(err);
+  if (res.headersSent) return next(err);
+  try {
+    res.status(500).render('error', { title: 'Something went wrong', message: 'Our apple cart tipped over. Please try again.' });
+  } catch (e) { res.status(500).send('Something went wrong.'); }
+});
+
+if (require.main === module) {
+  app.listen(PORT, () => console.log(`How You Like Them Apples running at ${SITE_URL}`));
+}
+module.exports = app;

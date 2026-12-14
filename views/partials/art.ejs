@@ -1,0 +1,18 @@
+<%# Recipe image: uploaded photo, or an illustrated placeholder tinted by category %>
+<% if (r.image) { %>
+  <img class="art" src="<%= r.image %>" alt="<%= r.title %>" loading="lazy">
+<% } else {
+  var tints = {'breakfast':'#F6D88A','pies-tarts':'#F3B48A','breads-cakes':'#EBC79B','crisps-crumbles':'#E9A97A','snacks':'#CFE0A0','caramel-candy':'#F29A7E','frozen':'#BFDDE0','savory':'#D9C3A0','butters-sauces':'#D9A06F','drinks':'#F0C07A','cookies-bars':'#E8C9A0','no-bake':'#D8E8B8','preserving':'#E6B8A0'};
+  var bg = tints[r.category] || '#F3D9B0';
+  var seed = (r.id || 1) % 3; %>
+  <svg class="art" viewBox="0 0 400 260" role="img" aria-label="<%= r.title %>">
+    <rect width="400" height="260" fill="<%= bg %>"/>
+    <g opacity=".25" fill="#441401"><% for (var i=0;i<14;i++){ %><circle cx="<%= (i*67+seed*23)%400 %>" cy="<%= (i*41+seed*31)%260 %>" r="4"/><% } %></g>
+    <g transform="translate(<%= 150 + seed*20 %>,58)">
+      <path d="M50 40c-30-20-70 0-62 52 6 44 34 74 62 62 28 12 56-18 62-62 8-52-32-72-62-52z" fill="#FB4225" stroke="#441401" stroke-width="6"/>
+      <path d="M50 40c0-14 4-24 12-32" stroke="#441401" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M58 22c14-16 34-14 42-8-10 14-28 16-42 8z" fill="#DDC03C" stroke="#441401" stroke-width="4"/>
+      <ellipse cx="14" cy="72" rx="8" ry="14" fill="#fff" opacity=".55"/>
+    </g>
+  </svg>
+<% } %>

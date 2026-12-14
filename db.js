@@ -1,0 +1,219 @@
+// Postgres data layer.
+// Production (Vercel): set DATABASE_URL (Neon / any Postgres). Local dev without DATABASE_URL
+// uses PGlite, an embedded Postgres stored in ./data/pg, so no database server is needed.
+const path = require('path');
+
+let driver; // { query(text, params) -> {rows}, exec(sql) }
+function getDriver() {
+  if (driver) return driver;
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  if (url) {
+    const { Pool } = require('pg');
+    const pool = new Pool({
+      connectionString: url,
+      max: 5,
+      ssl: /localhost|127\.0\.0\.1/.test(url) ? false : { rejectUnauthorized: false },
+    });
+    driver = { query: (t, p) => pool.query(t, p), exec: sql => pool.query(sql) };
+  } else {
+    const { PGlite } = require('@electric-sql/pglite');
+    const dir = path.join(process.env.DATA_DIR || path.join(__dirname, 'data'), 'pg');
+    const pg = new PGlite(dir);
+    driver = { query: (t, p) => pg.query(t, p), exec: sql => pg.exec(sql) };
+  }
+  return driver;
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  email TEXT NOT NULL,
+  username TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  is_admin INTEGER NOT NULL DEFAULT 0,
+  bio TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_ci ON users (lower(email));
+CREATE UNIQUE INDEX IF NOT EXISTS users_username_ci ON users (lower(username));
+
+CREATE TABLE IF NOT EXISTS recipes (
+  id SERIAL PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL,
+  extra_categories TEXT NOT NULL DEFAULT '',
+  tags TEXT NOT NULL DEFAULT '',
+  best_apple TEXT NOT NULL DEFAULT '',
+  difficulty INTEGER NOT NULL DEFAULT 1,
+  serves INTEGER NOT NULL DEFAULT 4,
+  prep_min INTEGER NOT NULL DEFAULT 0,
+  cook_min INTEGER NOT NULL DEFAULT 0,
+  ingredients TEXT NOT NULL DEFAULT '[]',
+  steps TEXT NOT NULL DEFAULT '[]',
+  notes TEXT NOT NULL DEFAULT '',
+  adapted_from TEXT NOT NULL DEFAULT '',
+  image TEXT NOT NULL DEFAULT '',
+  premium INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'published',
+  author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS ratings (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+  stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  tip TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, recipe_id)
+);
+
+CREATE TABLE IF NOT EXISTS favorites (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, recipe_id)
+);
+
+CREATE TABLE IF NOT EXISTS posts (
+  id SERIAL PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  excerpt TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS faves (
+  id SERIAL PRIMARY KEY,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL UNIQUE,
+  blurb TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS subscribers (
+  email TEXT PRIMARY KEY,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS scores (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+`;
+
+// Write SQL with ? placeholders; they're converted to $1, $2… for Postgres.
+function toPg(sql) { let i = 0; return sql.replace(/\?/g, () => `$${++i}`); }
+
+let readyPromise;
+function ready() {
+  if (!readyPromise) {
+    readyPromise = (async () => {
+      await getDriver().exec(SCHEMA);
+      const { rows } = await getDriver().query('SELECT COUNT(*)::int AS n FROM recipes');
+      if (rows[0].n === 0) await require('./seed').seed();
+    })().catch(err => { readyPromise = null; throw err; });
+  }
+  return readyPromise;
+}
+
+async function all(sql, ...params) { return (await getDriver().query(toPg(sql), params)).rows; }
+async function get(sql, ...params) { return (await all(sql, ...params))[0]; }
+async function run(sql, ...params) { return all(sql, ...params); }
+
+const CATEGORIES = [
+  { slug: 'breakfast', name: 'Breakfast' },
+  { slug: 'pies-tarts', name: 'Pies & tarts' },
+  { slug: 'breads-cakes', name: 'Breads, cakes & bakes' },
+  { slug: 'crisps-crumbles', name: 'Crisps, crumbles & cobblers' },
+  { slug: 'snacks', name: 'Snacks & bites' },
+  { slug: 'caramel-candy', name: 'Caramel & candy apples' },
+  { slug: 'frozen', name: 'Frozen treats' },
+  { slug: 'savory', name: 'Savory' },
+  { slug: 'butters-sauces', name: 'Butters, sauces & jams' },
+  { slug: 'drinks', name: 'Drinks & ciders' },
+  { slug: 'cookies-bars', name: 'Cookies & bars' },
+  { slug: 'no-bake', name: 'No bake' },
+  { slug: 'preserving', name: 'Preserving & canning' },
+];
+const CATEGORY_NAME = Object.fromEntries(CATEGORIES.map(c => [c.slug, c.name]));
+const DIFFICULTY = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
+
+function splitList(s) {
+  return (s || '').split(',').map(x => x.trim()).filter(Boolean);
+}
+
+function hydrateRecipe(r) {
+  if (!r) return r;
+  return {
+    ...r,
+    tagList: splitList(r.tags),
+    extraList: splitList(r.extra_categories),
+    categoryName: CATEGORY_NAME[r.category] || r.category,
+    difficultyName: DIFFICULTY[r.difficulty] || 'Easy',
+    totalMin: (r.prep_min || 0) + (r.cook_min || 0),
+    ingredientGroups: JSON.parse(r.ingredients || '[]'),
+    stepGroups: JSON.parse(r.steps || '[]'),
+  };
+}
+
+const SORTS = {
+  newest: 'r.created_at DESC, r.id DESC',
+  quickest: '(r.prep_min + r.cook_min) ASC, r.id DESC',
+  easiest: 'r.difficulty ASC, (r.prep_min + r.cook_min) ASC',
+  az: 'lower(r.title) ASC',
+  top: 'avg_stars DESC NULLS LAST, rating_count DESC, r.id DESC',
+};
+
+async function searchRecipes({ q = '', category = '', tag = '', sort = 'newest', limit = 12, offset = 0 } = {}) {
+  const where = ["r.status = 'published'"];
+  const params = [];
+  if (q) {
+    // every word must appear somewhere: title, description, tags or ingredients
+    for (const word of q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8)) {
+      where.push('(r.title ILIKE ? OR r.description ILIKE ? OR r.tags ILIKE ? OR r.ingredients ILIKE ?)');
+      const like = `%${word.replace(/[\\%_]/g, '\\$&')}%`;
+      params.push(like, like, like, like);
+    }
+  }
+  if (category) {
+    where.push("(r.category = ? OR (',' || r.extra_categories || ',') LIKE ?)");
+    params.push(category, `%,${category},%`);
+  }
+  if (tag) {
+    where.push("(',' || replace(r.tags, ', ', ',') || ',') LIKE ?");
+    params.push(`%,${tag.replace(/[\\%_]/g, '\\$&')},%`);
+  }
+  const order = SORTS[sort] || SORTS.newest;
+  const base = `FROM recipes r
+    LEFT JOIN (SELECT recipe_id, AVG(stars)::float8 AS avg_stars, COUNT(*)::int AS rating_count FROM ratings GROUP BY recipe_id) rt
+      ON rt.recipe_id = r.id
+    WHERE ${where.join(' AND ')}`;
+  const total = (await get(`SELECT COUNT(*)::int AS n ${base}`, ...params)).n;
+  const rows = await all(`SELECT r.*, rt.avg_stars, COALESCE(rt.rating_count, 0) AS rating_count ${base}
+    ORDER BY ${order} LIMIT ? OFFSET ?`, ...params, limit, offset);
+  return { total, recipes: rows.map(hydrateRecipe) };
+}
+
+async function allTags() {
+  const rows = await all("SELECT tags FROM recipes WHERE status = 'published'");
+  const set = new Set();
+  rows.forEach(r => splitList(r.tags).forEach(t => set.add(t)));
+  return [...set].sort();
+}
+
+module.exports = { ready, all, get, run, CATEGORIES, CATEGORY_NAME, DIFFICULTY, hydrateRecipe, searchRecipes, allTags, splitList };

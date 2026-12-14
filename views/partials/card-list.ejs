@@ -1,0 +1,2 @@
+<% recipes.forEach(function(r){ %><%- include('card', { r: r }) %><% }) %>
+<% if (hasMore) { %><span class="more-marker" data-next="<%= page + 1 %>" hidden></span><% } %>

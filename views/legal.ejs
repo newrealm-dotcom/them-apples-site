@@ -1,0 +1,11 @@
+<%- include('partials/head') %>
+<section class="wrap narrow section prose">
+  <h1><%= title %></h1>
+  <p class="notice">Placeholder text. Have this reviewed by a lawyer before launch.</p>
+  <% if (kind === 'terms') { %>
+    <p>By using How You Like Them Apples you agree to these terms. Recipes are for personal use. When you submit a recipe, photo, rating or tip, you confirm it’s yours to share and you let us display it on the site. We may edit or remove submissions. Don’t post anything unlawful, hateful or that you don’t have rights to. Accounts may be closed for abuse.</p>
+  <% } else { %>
+    <p>We collect the email, username and password (stored as a secure hash) you give us when you join, plus the recipes, ratings and favorites you save. Newsletter subscribers give us an email address, which you can remove any time from your profile. Contact form messages are kept so we can reply. We use a single cookie to keep you logged in. We don’t sell your data.</p>
+  <% } %>
+</section>
+<%- include('partials/foot') %>

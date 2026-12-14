@@ -1,0 +1,19 @@
+<%- include('partials/head') %>
+<section class="wrap narrow section prose">
+  <h1>About How You Like Them Apples</h1>
+  <p>We started this site because apples get taken for granted. They’re in every lunchbox and every fruit bowl, yet most people only know three varieties and one pie. We think the apple can do a lot more.</p>
+  <p>Every recipe here is cooked in a home kitchen before it’s published. We list honest times, tell you which apples work best, and flag the steps that really matter. Members can save favorites, rate what they make, and send in their own recipes for the community.</p>
+  <h2>What you’ll find</h2>
+  <ul><li><a href="/recipes">Recipes</a> for breakfast, dessert, dinner and drinks</li><li><a href="/blog">Stories</a> about varieties, orchards and kitchen tests</li><li><a href="/grow-zones">Grow zone guides</a> for planting your own tree</li><li><a href="/game">Apple Catch</a>, for when you’re waiting on the oven</li></ul>
+  <h2 id="contact">Contact us</h2>
+  <p>Questions, recipe ideas, partnership requests or a strongly held opinion about Red Delicious? Send it over.</p>
+  <form method="post" action="/contact" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>Name<input name="name" required maxlength="100" value="<%= user ? user.username : '' %>"></label>
+    <label>Email<input type="email" name="email" required value="<%= user ? user.email : '' %>"></label>
+    <label>Message<textarea name="message" rows="5" required maxlength="4000"></textarea></label>
+    <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+    <button class="btn btn-red">Send message</button>
+  </form>
+</section>
+<%- include('partials/foot') %>

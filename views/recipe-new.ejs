@@ -1,0 +1,31 @@
+<%- include('partials/head') %>
+<section class="wrap narrow section">
+  <h1>Share a recipe</h1>
+  <p class="lead">Got a family favorite? Send it in. Our editors give every submission a quick test read before it goes live.</p>
+  <% if (error) { %><div class="notice notice-err" role="alert"><%= error %></div><% } %>
+  <form method="post" action="/recipes/new" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>Recipe name<input name="title" required maxlength="120" value="<%= form.title || '' %>"></label>
+    <label>Short description<textarea name="description" rows="2" maxlength="400"><%= form.description || '' %></textarea></label>
+    <div class="row">
+      <label>Category<select name="category" required><option value="">Choose…</option>
+        <% categories.forEach(function(c){ %><option value="<%= c.slug %>" <%= form.category === c.slug ? 'selected' : '' %>><%= c.name %></option><% }) %></select></label>
+      <label>Difficulty<select name="difficulty"><option value="1">Easy</option><option value="2" <%= form.difficulty == 2 ? 'selected' : '' %>>Medium</option><option value="3" <%= form.difficulty == 3 ? 'selected' : '' %>>Hard</option></select></label>
+    </div>
+    <div class="row">
+      <label>Serves<input type="number" name="serves" min="1" max="100" value="<%= form.serves || 4 %>"></label>
+      <label>Prep (minutes)<input type="number" name="prep_min" min="0" value="<%= form.prep_min || '' %>"></label>
+      <label>Cook (minutes)<input type="number" name="cook_min" min="0" value="<%= form.cook_min || '' %>"></label>
+    </div>
+    <label>Best apples to use<input name="best_apple" maxlength="80" placeholder="e.g. Granny Smith or Honeycrisp" value="<%= form.best_apple || '' %>"></label>
+    <label>Ingredients <small>One per line. Start a line with “## ” to make a group, like “## Topping”.</small>
+      <textarea name="ingredients" rows="8" required placeholder="## Filling&#10;3 cups sliced apples&#10;1/2 cup brown sugar&#10;1 tsp cinnamon"><%= form.ingredients || '' %></textarea></label>
+    <label>Steps <small>One step per line. “## ” groups work here too.</small>
+      <textarea name="steps" rows="8" required placeholder="Heat the oven to 350°F.&#10;Toss the apples with sugar and cinnamon."><%= form.steps || '' %></textarea></label>
+    <label>Cook’s notes (optional)<textarea name="notes" rows="2" maxlength="1000"><%= form.notes || '' %></textarea></label>
+    <label>Tags <small>Comma separated, like “pie, vegan, holiday”.</small><input name="tags" value="<%= form.tags || '' %>"></label>
+    <label>Photo (optional, JPG, PNG or WebP, up to 5 MB)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+    <button class="btn btn-red">Submit recipe</button>
+  </form>
+</section>
+<%- include('partials/foot') %>

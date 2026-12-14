@@ -1,0 +1,20 @@
+<%- include('partials/head') %>
+<section class="wrap section">
+  <h1>Admin</h1>
+  <div class="stats"><div><b><%= stats.recipes %></b> recipes</div><div><b><%= stats.users %></b> members</div><div><b><%= stats.subscribers %></b> subscribers · <a href="/admin/subscribers.csv">CSV</a></div><div><b><%= stats.ratings %></b> ratings</div></div>
+  <h2>Waiting for review (<%= pending.length %>)</h2>
+  <% if (!pending.length) { %><p class="empty">All caught up.</p><% } %>
+  <% pending.forEach(function(r){ %>
+    <div class="admin-row">
+      <div><a href="/recipes/<%= r.slug %>"><b><%= r.title %></b></a> by <%= r.author %> · <%= r.categoryName %> · <%= fmtDate(r.created_at) %></div>
+      <form method="post" action="/admin/recipes/<%= r.id %>"><input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn btn-red" name="action" value="approve">Approve</button>
+        <button class="btn btn-ghost" name="action" value="premium"><%= r.premium ? 'Make free' : 'Make members-only' %></button>
+        <button class="btn btn-ghost" name="action" value="reject">Reject</button></form>
+    </div>
+  <% }) %>
+  <h2>Messages</h2>
+  <% if (!messages.length) { %><p class="empty">No messages yet.</p><% } %>
+  <ul class="reviews"><% messages.forEach(function(m){ %><li><b><%= m.name %></b> &lt;<%= m.email %>&gt; <span class="muted"><%= fmtDate(m.created_at) %></span><p><%= m.body %></p></li><% }) %></ul>
+</section>
+<%- include('partials/foot') %>

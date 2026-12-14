@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= title ? title + ' · How You Like Them Apples' : 'How You Like Them Apples · Apple recipes with attitude' %></title>
+<meta name="description" content="<%= typeof description !== 'undefined' && description ? description : 'Tested apple recipes for every season, orchard stories, growing guides and a community of apple lovers.' %>">
+<link rel="icon" href="/static/img/favicon.png">
+<link rel="alternate" type="application/rss+xml" title="How You Like Them Apples" href="/feed.xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lobster&family=Rye&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/style.css">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/"><img src="/static/img/logo-small.png" alt="" width="56" height="56"><span>How You Like<br><b>Them Apples</b></span></a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="nav" aria-label="Menu">☰</button>
+    <nav id="nav" class="main-nav">
+      <% [['/recipes','Recipes'],['/blog','Blog'],['/our-faves','Our Faves'],['/merch','Merch'],['/about','About'],['/grow-zones','Grow Zones']].forEach(function(l){ %>
+        <a href="<%= l[0] %>" class="<%= path.startsWith(l[0]) ? 'active' : '' %>"><%= l[1] %></a>
+      <% }) %>
+      <span class="nav-actions">
+        <button class="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">◐</button>
+        <a class="btn btn-ghost" href="/recipes/new">+ Add a recipe</a>
+        <% if (user) { %>
+          <a class="btn btn-red" href="/profile">My Orchard</a>
+        <% } else { %>
+          <a class="btn btn-red" href="/login?intent=join">Join</a>
+        <% } %>
+      </span>
+    </nav>
+  </div>
+</header>
+<% if (flash) { %><div class="flash flash-<%= flash.type %>" role="status"><div class="wrap"><%= flash.text %></div></div><% } %>
+<main id="main">

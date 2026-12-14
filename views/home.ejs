@@ -1,0 +1,60 @@
+<%- include('partials/head') %>
+<section class="hero">
+  <div class="wrap hero-inner">
+    <div class="hero-copy">
+      <p class="eyebrow">Apple recipes with attitude</p>
+      <h1>What are we picking today?</h1>
+      <form class="search" action="/recipes" method="get" role="search">
+        <label class="sr" for="hero-q">Search recipes</label>
+        <input id="hero-q" name="q" type="search" placeholder="Try “caramel”, “pie” or what’s in your fridge…">
+        <button class="btn btn-red">Search</button>
+      </form>
+      <div class="chips">
+        <% categories.forEach(function(c){ %><a class="chip" href="/recipes?category=<%= c.slug %>"><%= c.name %></a><% }) %>
+      </div>
+    </div>
+    <img class="hero-mascot" src="/static/img/logo.png" alt="How You Like Them Apples mascot" width="420" height="420">
+  </div>
+</section>
+
+<section class="wrap section" id="latest">
+  <div class="section-head"><h2>Fresh off the tree</h2><a href="/recipes">View all recipes →</a></div>
+  <div class="grid"><% fresh.forEach(function(r){ %><%- include('partials/card', { r: r }) %><% }) %></div>
+</section>
+
+<% if (!user) { %>
+<section class="cta-band">
+  <div class="wrap cta-inner">
+    <div><h2>Join the orchard</h2><p>A free account unlocks every members-only recipe, lets you save favorites, rate what you made, and share your own recipes.</p></div>
+    <a class="btn btn-cream" href="/login?intent=join">Join for free</a>
+  </div>
+</section>
+<% } %>
+
+<% if (rotd) { %>
+<section class="wrap section rotd">
+  <a class="rotd-img" href="/recipes/<%= rotd.slug %>"><%- include('partials/art', { r: rotd }) %></a>
+  <div>
+    <p class="eyebrow">Recipe of the day</p>
+    <h2><a href="/recipes/<%= rotd.slug %>"><%= rotd.title %></a></h2>
+    <p><%= rotd.description %></p>
+    <p class="muted">⏱ <%= fmtTime(rotd.totalMin) %> · <%= rotd.difficultyName %> · Serves <%= rotd.serves %><% if (rotd.best_apple) { %> · Best with <%= rotd.best_apple %><% } %></p>
+    <a class="btn btn-red" href="/recipes/<%= rotd.slug %>">Get the recipe</a>
+  </div>
+</section>
+<% } %>
+
+<section class="wrap section">
+  <div class="section-head"><h2>Stories from the orchard</h2><a href="/blog">All posts →</a></div>
+  <div class="grid grid-3">
+    <% posts.forEach(function(p){ %>
+      <article class="post-card"><p class="muted"><%= fmtDate(p.created_at) %></p><h3><a href="/blog/<%= p.slug %>"><%= p.title %></a></h3><p><%= p.excerpt %></p><a href="/blog/<%= p.slug %>">Read more →</a></article>
+    <% }) %>
+  </div>
+</section>
+
+<section class="wrap section intro">
+  <h2>About this orchard</h2>
+  <p>How You Like Them Apples is a home for people who think the apple deserves better than the back of the fruit bowl. Every recipe here is tested, every time is honest, and every apple variety gets a fair shake. <a href="/recipes">Browse the recipes</a>, learn <a href="/grow-zones">what grows where you live</a>, or <a href="/recipes/new">share a family favorite</a>.</p>
+</section>
+<%- include('partials/foot') %>

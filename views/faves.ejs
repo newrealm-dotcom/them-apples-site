@@ -1,0 +1,11 @@
+<%- include('partials/head') %>
+<section class="wrap section">
+  <h1>Our faves</h1>
+  <p class="lead">The tools, pantry staples and recipes we reach for again and again.</p>
+  <% [['tool','Kitchen tools'],['pantry','Pantry staples'],['read','Worth bookmarking']].forEach(function(k){ var list = faves.filter(function(f){ return f.kind === k[0]; }); if (!list.length) return; %>
+    <h2><%= k[1] %></h2>
+    <div class="grid grid-3"><% list.forEach(function(f){ %><div class="fave"><h3><%= f.title %></h3><p><%= f.blurb %></p><% if (f.url) { %><a href="<%= f.url %>" rel="noopener sponsored" target="_blank">Check it out →</a><% } %></div><% }) %></div>
+  <% }) %>
+  <% if (top.length) { %><h2>Most-loved recipes</h2><div class="grid grid-3"><% top.forEach(function(r){ %><%- include('partials/card', { r: r }) %><% }) %></div><% } %>
+</section>
+<%- include('partials/foot') %>

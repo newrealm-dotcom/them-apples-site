@@ -1,0 +1,17 @@
+<article class="card">
+  <a class="card-img" href="/recipes/<%= r.slug %>" tabindex="-1" aria-hidden="true"><%- include('art', { r: r }) %></a>
+  <div class="card-body">
+    <div class="card-meta">
+      <a class="chip chip-cat" href="/recipes?category=<%= r.category %>"><%= r.categoryName %></a>
+      <% if (r.extraList.length) { %><span class="chip chip-more" title="Also in other categories">+<%= r.extraList.length %></span><% } %>
+      <% if (r.premium) { %><span class="chip chip-premium" title="Free members only">🔒 Members</span><% } %>
+    </div>
+    <h3><a href="/recipes/<%= r.slug %>"><%= r.title %></a></h3>
+    <p><%= r.description %></p>
+    <div class="card-foot">
+      <span>⏱ <%= fmtTime(r.totalMin) %></span><span><%= r.difficultyName %></span>
+      <% if (r.avg_stars) { %><span title="<%= r.rating_count %> ratings">🍎 <%= Number(r.avg_stars).toFixed(1) %></span><% } %>
+    </div>
+    <div class="tags"><% r.tagList.slice(0,3).forEach(function(t){ %><a href="/recipes?tag=<%= encodeURIComponent(t) %>">#<%= t %></a><% }) %></div>
+  </div>
+</article>

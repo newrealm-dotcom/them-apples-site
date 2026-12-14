@@ -1,0 +1,12 @@
+<%- include('partials/head') %>
+<article class="wrap narrow section prose">
+  <nav class="crumbs"><a href="/blog">Blog</a></nav>
+  <h1><%= post.title %></h1>
+  <p class="muted"><%= fmtDate(post.created_at) %></p>
+  <% post.body.split(/\n\s*\n/).forEach(function(block){ block = block.trim(); %>
+    <% if (block.startsWith('## ')) { var lines = block.split('\n'); %><h2><%= lines[0].slice(3) %></h2><% if (lines.length > 1) { %><p><%= lines.slice(1).join(' ') %></p><% } %>
+    <% } else { %><p><%= block %></p><% } %>
+  <% }) %>
+  <% if (more.length) { %><hr><h2>Keep reading</h2><ul><% more.forEach(function(m){ %><li><a href="/blog/<%= m.slug %>"><%= m.title %></a></li><% }) %></ul><% } %>
+</article>
+<%- include('partials/foot') %>

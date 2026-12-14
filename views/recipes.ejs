@@ -1,0 +1,27 @@
+<%- include('partials/head') %>
+<section class="wrap section">
+  <h1>All recipes</h1>
+  <p class="lead">Search by name, or type ingredients you already have and we’ll find a match.</p>
+  <form class="filters" action="/recipes" method="get">
+    <label class="sr" for="q">Search</label>
+    <input id="q" type="search" name="q" value="<%= filters.q %>" placeholder="Search recipes or ingredients">
+    <label class="sr" for="category">Category</label>
+    <select id="category" name="category"><option value="">All categories</option>
+      <% categories.forEach(function(c){ %><option value="<%= c.slug %>" <%= filters.category === c.slug ? 'selected' : '' %>><%= c.name %></option><% }) %></select>
+    <label class="sr" for="tag">Tag</label>
+    <select id="tag" name="tag"><option value="">All tags</option>
+      <% tags.forEach(function(t){ %><option value="<%= t %>" <%= filters.tag === t ? 'selected' : '' %>><%= t %></option><% }) %></select>
+    <label class="sr" for="sort">Sort by</label>
+    <select id="sort" name="sort">
+      <% [['newest','Newest'],['quickest','Quickest'],['easiest','Easiest'],['top','Top rated'],['az','A to Z']].forEach(function(s){ %>
+        <option value="<%= s[0] %>" <%= filters.sort === s[0] ? 'selected' : '' %>><%= s[1] %></option><% }) %></select>
+    <button class="btn btn-red">Apply</button>
+  </form>
+  <p class="muted"><%= total %> recipe<%= total === 1 ? '' : 's' %><% if (filters.q || filters.category || filters.tag) { %> · <a href="/recipes">Clear filters</a><% } %></p>
+  <div class="grid" id="recipe-grid">
+    <%- include('partials/card-list', { recipes: recipes, hasMore: hasMore, page: page }) %>
+  </div>
+  <% if (!recipes.length) { %><p class="empty">No apples in that basket. Try a different search.</p><% } %>
+  <% if (hasMore) { %><div class="center"><button class="btn btn-ghost" id="load-more">Load more</button></div><% } %>
+</section>
+<%- include('partials/foot') %>

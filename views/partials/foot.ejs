@@ -1,0 +1,39 @@
+</main>
+<section class="newsletter" id="newsletter">
+  <div class="wrap newsletter-inner">
+    <div>
+      <h2>Get the freshest picks</h2>
+      <p>New recipes, seasonal guides and the occasional apple pun, about twice a month.</p>
+    </div>
+    <form method="post" action="/subscribe" class="inline-form">
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="<%= path %>">
+      <label class="sr" for="nl-email">Email</label>
+      <input id="nl-email" type="email" name="email" placeholder="you@example.com" required>
+      <button class="btn btn-red">Subscribe</button>
+    </form>
+  </div>
+</section>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <img src="/static/img/logo-small.png" alt="How You Like Them Apples" width="80" height="80">
+      <p>Apple recipes with attitude. Tested in a real kitchen, eaten by real people.</p>
+    </div>
+    <div>
+      <h3>Explore</h3>
+      <a href="/recipes">All recipes</a><a href="/blog">Blog</a><a href="/our-faves">Our Faves</a><a href="/grow-zones">Grow Zones</a><a href="/game">Play Apple Catch</a>
+    </div>
+    <div>
+      <h3>Members</h3>
+      <a href="/profile">My Orchard</a><a href="/recipes/new">Share a recipe</a><a href="/login?intent=join">Join free</a><a href="/feed.xml">RSS feed</a>
+    </div>
+    <div>
+      <h3>The fine print</h3>
+      <a href="/about#contact">Contact us</a><a href="/terms">Terms</a><a href="/policy">Privacy</a>
+    </div>
+  </div>
+  <div class="wrap footer-bottom">© <%= new Date().getFullYear() %> How You Like Them Apples. All rights reserved.</div>
+</footer>
+<script src="/static/js/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<%- include('partials/head') %>
+<section class="wrap section">
+  <div class="profile-head">
+    <div class="avatar" aria-hidden="true"><%= user.username[0].toUpperCase() %></div>
+    <div><h1><%= user.username %>’s Orchard</h1><p class="muted">Member since <%= fmtDate(user.created_at) %><% if (best) { %> · Apple Catch best: <%= best %><% } %></p><% if (user.bio) { %><p><%= user.bio %></p><% } %></div>
+    <div class="profile-actions">
+      <% if (user.is_admin) { %><a class="btn btn-ghost" href="/admin">Admin</a><% } %>
+      <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-ghost">Log out</button></form>
+    </div>
+  </div>
+
+  <h2>Saved favorites (<%= favorites.length %>)</h2>
+  <% if (favorites.length) { %><div class="grid"><% favorites.forEach(function(r){ %><%- include('partials/card', { r: r }) %><% }) %></div>
+  <% } else { %><p class="empty">Nothing saved yet. Tap ♡ Save on any recipe to keep it here.</p><% } %>
+
+  <h2>Recipes I’ve made (<%= made.length %>)</h2>
+  <% if (made.length) { %><ul class="reviews"><% made.forEach(function(m){ %><li><a href="/recipes/<%= m.slug %>"><b><%= m.title %></b></a> <%= '🍎'.repeat(m.stars) %> <span class="muted"><%= fmtDate(m.created_at) %></span><% if (m.tip) { %><p><%= m.tip %></p><% } %></li><% }) %></ul>
+  <% } else { %><p class="empty">Rate a recipe after you make it and it shows up here.</p><% } %>
+
+  <h2>My submissions (<%= submitted.length %>)</h2>
+  <% if (submitted.length) { %><ul class="reviews"><% submitted.forEach(function(r){ %><li><a href="/recipes/<%= r.slug %>"><b><%= r.title %></b></a> <span class="chip status-<%= r.status %>"><%= r.status %></span></li><% }) %></ul>
+  <% } else { %><p class="empty">You haven’t shared a recipe yet. <a href="/recipes/new">Share one</a>.</p><% } %>
+
+  <h2>Settings</h2>
+  <form method="post" action="/profile" class="stack narrow-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>About me<textarea name="bio" rows="2" maxlength="280"><%= user.bio %></textarea></label>
+    <label class="check"><input type="checkbox" name="newsletter" <%= subscribed ? 'checked' : '' %>> Get the newsletter at <%= user.email %></label>
+    <button class="btn btn-red">Save</button>
+  </form>
+</section>
+<%- include('partials/foot') %>

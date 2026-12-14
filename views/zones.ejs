@@ -1,0 +1,31 @@
+<%- include('partials/head') %>
+<section class="wrap section">
+  <h1>Can you grow apples where you live?</h1>
+  <p class="lead">Apples need a certain number of cold hours each winter (called chill hours) to bloom and fruit. Pick your USDA hardiness zone to see which varieties fit.</p>
+  <div class="zone-picker" role="group" aria-label="Choose your zone">
+    <% [3,4,5,6,7,8,9,10].forEach(function(z){ %><button type="button" class="zone-btn" data-zone="<%= z %>">Zone <%= z %></button><% }) %>
+  </div>
+  <p class="muted small">Not sure of your zone? Check the USDA Plant Hardiness Zone Map for your ZIP code.</p>
+  <div id="zone-result" class="zone-result" aria-live="polite"><p>Choose a zone above.</p></div>
+  <h2>Every variety at a glance</h2>
+  <div class="table-wrap"><table class="zones-table">
+    <thead><tr><th>Variety</th><th>Zones</th><th>Chill hours</th><th>Harvest</th><th>Best for</th></tr></thead>
+    <tbody id="zone-table"></tbody>
+  </table></div>
+  <h2>Planting tips</h2>
+  <ul class="prose"><li>Most apples need a second, different variety nearby for pollination. Crabapples count.</li><li>Plant in full sun with well-drained soil. Apples hate wet feet.</li><li>Semi-dwarf rootstock gives you fruit in 3 to 5 years on a tree you can still reach.</li><li>In zones 9 and 10, choose low-chill varieties like Anna, Dorsett Golden or Ein Shemer.</li></ul>
+</section>
+<script>
+window.APPLE_ZONES = [
+  ['Haralson',3,6,'1000+','Late Sep','Pies, storage'],['Honeycrisp',3,6,'800–1000','Mid Sep','Fresh eating'],
+  ['Zestar!',3,6,'800–1000','Late Aug','Fresh eating, sauce'],['McIntosh',4,6,'900–1000','Mid Sep','Sauce, cider'],
+  ['Cortland',4,6,'800–1000','Late Sep','Salads, sauce'],['Northern Spy',4,7,'1000+','Oct','Pies'],
+  ['Cosmic Crisp',5,8,'600–800','Oct','Fresh eating'],['Gala',5,8,'500–600','Late Aug','Snacking, salads'],
+  ['Golden Delicious',5,8,'600–700','Late Sep','Baking, sauce'],['Jonagold',5,8,'700–800','Late Sep','Pies, fresh'],
+  ['Braeburn',6,8,'700','Oct','Baking, savory'],['Fuji',6,9,'400–600','Oct','Fresh eating'],
+  ['Granny Smith',6,9,'400–600','Late Oct','Pies, pickles'],['Pink Lady',6,9,'400–500','Nov','Fresh, baking'],
+  ['Anna',8,10,'200–300','Jun–Jul','Fresh, sauce'],['Dorsett Golden',8,10,'100–200','Jun–Jul','Fresh, pollinator for Anna'],
+  ['Ein Shemer',8,10,'100–300','Jun','Fresh, sauce']
+];
+</script>
+<%- include('partials/foot') %>
