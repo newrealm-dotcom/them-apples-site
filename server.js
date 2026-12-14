@@ -156,7 +156,9 @@ app.get('/', async (req, res) => {
   const posts = await all("SELECT * FROM posts WHERE status = 'published' ORDER BY created_at DESC LIMIT 3");
   const promoRow = await get("SELECT value FROM settings WHERE key = 'promo'");
   const promo = promoRow ? JSON.parse(promoRow.value) : null;
-  res.render('home', { title: null, fresh, posts, promo: promo && promo.enabled ? promo : null, rotd: await recipeOfTheDay() });
+  const heroRow = await get("SELECT value FROM settings WHERE key = 'hero'");
+  const heroBg = heroRow ? (JSON.parse(heroRow.value).image || '') : '';
+  res.render('home', { title: null, fresh, posts, promo: promo && promo.enabled ? promo : null, rotd: await recipeOfTheDay(), heroBg });
 });
 
 app.get('/recipes', async (req, res) => {

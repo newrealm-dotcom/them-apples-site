@@ -1,5 +1,5 @@
 <%- include('partials/head') %>
-<section class="hero">
+<section class="hero"<% if (heroBg) { %> style="--hero-bg:url('<%= heroBg.replace(/'/g, '%27') %>')"<% } %>>
   <div class="wrap hero-inner">
     <div class="hero-copy">
       <p class="eyebrow">Apple recipes with attitude</p>

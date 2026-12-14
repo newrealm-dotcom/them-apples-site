@@ -465,3 +465,28 @@ html.header-scrolled .rf-toc { top: 92px; }
 }
 @media (max-width: 420px) { .f-grid.two, .f-grid.four { grid-template-columns: 1fr; } }
 .rf-page { width: 100%; padding-left: 20px; padding-right: 20px; box-sizing: border-box; }
+
+/* homepage header: photo background on desktop with a blurred, faded wash behind the text (like Bananas) */
+@media (min-width: 1024px) {
+  .hero {
+    --hero-bg: url('/static/img/hero-bg.svg');
+    position: relative; isolation: isolate; overflow: hidden;
+    background: var(--hero-bg) right bottom / cover no-repeat, #F7C873;
+    min-height: clamp(28rem, 38vw, 36rem);
+    border-bottom: 3px solid var(--text);
+  }
+  .hero::before {
+    content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--cream) 94%, transparent) 0%, color-mix(in srgb, var(--cream) 72%, transparent) 36%, transparent 62%);
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 40%, transparent 66%); mask-image: linear-gradient(90deg, #000 0%, #000 40%, transparent 66%);
+  }
+  html[data-theme="dark"] .hero { background-color: #1E0A03; }
+  html[data-theme="dark"] .hero::before {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 90%, transparent) 0%, color-mix(in srgb, var(--bg) 62%, transparent) 38%, transparent 64%);
+  }
+  .hero-inner { position: relative; z-index: 1; grid-template-columns: minmax(0, 40rem); min-height: clamp(24rem, 32vw, 32rem); padding: 1.75rem 0 2rem; }
+  .hero-mascot { display: none; }
+  .hero h1 { font-size: clamp(2.6rem, 4.4vw, 4rem); }
+}
+.admin-hr { border: 0; border-top: 2px dashed var(--border); margin: 2rem 0; }

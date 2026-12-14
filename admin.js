@@ -93,8 +93,19 @@ module.exports = function mountAdmin(app, h) {
   app.get('/admin/homepage', async (req, res) => {
     const row = await get("SELECT value FROM settings WHERE key = 'promo'");
     const promo = row ? JSON.parse(row.value) : { enabled: false, heading: '', body: '', buttonLabel: '', buttonHref: '/recipes', image: '' };
-    view(res, 'homepage', { section: 'Homepage', promo });
+    const heroRow = await get("SELECT value FROM settings WHERE key = 'hero'");
+    const hero = heroRow ? JSON.parse(heroRow.value) : { image: '' };
+    view(res, 'homepage', { section: 'Homepage', promo, hero });
   });
+  // header background photo (desktop homepage hero)
+  app.post('/admin/homepage/hero', withUpload('image', async (req, res) => {
+    const old = await get("SELECT value FROM settings WHERE key = 'hero'");
+    const prev = old ? JSON.parse(old.value) : {};
+    const hero = { image: req.body.removeImage ? '' : (await savePhoto(req.file)) || prev.image || '' };
+    await run("INSERT INTO settings (key, value) VALUES ('hero', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", JSON.stringify(hero));
+    flash(req, 'ok', 'Header background saved.');
+    res.redirect('/admin/homepage');
+  }));
   app.post('/admin/homepage', withUpload('image', async (req, res) => {
     const b = req.body;
     const old = await get("SELECT value FROM settings WHERE key = 'promo'");

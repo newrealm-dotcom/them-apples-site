@@ -1,4 +1,12 @@
 <%- include('_top') %>
+<div class="admin-sec-head"><div><h2>Header background</h2><p class="muted">The photo behind the “What are we picking today?” header on desktop. The left side fades and blurs so the text stays readable, so keep the subject on the right. Best size: about 2400 × 900, landscape.</p></div></div>
+<form method="post" action="/admin/homepage/hero" enctype="multipart/form-data" class="stack admin-form">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="admin-thumb-row"><img src="<%= hero.image || '/static/img/hero-bg.svg' %>" alt="" class="admin-thumb-lg" style="width:320px;height:auto"><% if (hero.image) { %><label class="check"><input type="checkbox" name="removeImage"> Go back to the orchard illustration</label><% } else { %><span class="muted">Showing the built-in orchard illustration.</span><% } %></div>
+  <label>New photo <small>JPG, PNG or WebP up to 4 MB.</small><input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
+  <button class="btn btn-red">Save header background</button>
+</form>
+<hr class="admin-hr">
 <div class="admin-sec-head"><div><h2>Homepage promo</h2><p class="muted">A full-width band between the hero and “Fresh off the tree.” Use it for a seasonal feature, a partner or an announcement.</p></div><a class="btn btn-ghost" href="/" target="_blank" rel="noopener">View homepage</a></div>
 <form method="post" action="/admin/homepage" enctype="multipart/form-data" class="stack admin-form">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
