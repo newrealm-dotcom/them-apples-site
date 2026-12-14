@@ -461,3 +461,4 @@ html.header-scrolled .rf-toc { top: 92px; }
   .rf-toc { top: 76px; }
 }
 @media (max-width: 420px) { .f-grid.two, .f-grid.four { grid-template-columns: 1fr; } }
+.rf-page { width: 100%; padding-left: 20px; padding-right: 20px; box-sizing: border-box; }

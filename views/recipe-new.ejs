@@ -7,7 +7,7 @@
   var isPublished = edit && edit.status === 'published';
   var draftKey = 'tya-recipe-draft:' + (edit ? edit.id : 'new');
 %>
-<section class="wrap narrow section">
+<section class="rf-page section">
   <div class="page-head">
     <% if (edit) { %>
       <p class="crumbs"><% if (isEditor) { %><a href="/admin/recipes">← Admin · Recipes</a> · <% } %><a href="/recipes/<%= edit.slug %>">View recipe</a></p>
