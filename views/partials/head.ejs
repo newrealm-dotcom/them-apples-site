@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/static/css/style.css">
 <script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
-<body>
+<body class="<%= path === '/' ? 'is-home' : '' %>">
 <a class="skip" href="#main">Skip to content</a>
 <%
   var blogActive = path.startsWith('/blog') || path.startsWith('/our-faves');

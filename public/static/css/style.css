@@ -67,6 +67,13 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
 /* header: Bananas-style menu (links left, logo centered, account right) */
 .site-header { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 3px solid transparent; transition: border-color .2s, box-shadow .2s; }
 html.header-scrolled .site-header { border-bottom-color: var(--text); box-shadow: 0 4px 14px rgba(68, 20, 1, .08); }
+html.header-scrolled .site-header { background: var(--bg); }
+@media (min-width: 1024px) {
+  .site-header { background: transparent; transition: background .2s, border-color .2s, box-shadow .2s; }
+  /* homepage: the header photo runs up behind the see-through menu */
+  body.is-home .site-header + main > .hero:first-child { margin-top: calc(-1 * var(--header-h, 187px)); padding-top: var(--header-h, 187px); }
+  html:not(.header-scrolled) body.is-home .top-sign-in { background: var(--surface); border: 2.5px solid var(--text); border-radius: 999px; padding: .45rem .9rem; box-shadow: 3px 3px 0 var(--text); }
+}
 .top-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; padding: .5rem 0; }
 .brand { grid-column: 2; justify-self: center; display: block; line-height: 0; }
 .brand img { width: 168px; height: auto; transition: width .25s ease, transform .25s; }
