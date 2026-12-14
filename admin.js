@@ -36,6 +36,7 @@ module.exports = function mountAdmin(app, h) {
       (SELECT COUNT(*)::int FROM users) AS members,
       (SELECT COUNT(*)::int FROM subscribers) AS subscribers,
       (SELECT COUNT(*)::int FROM messages WHERE read_at IS NULL) AS unread,
+      (SELECT COUNT(*)::int FROM post_comments WHERE status = 'pending') AS comments,
       (SELECT COUNT(*)::int FROM ratings WHERE created_at > now() - interval '7 days') AS "tipsRecent"`);
     c.tags = (await allTagCounts()).length;
     res.locals.counts = c;
@@ -419,6 +420,25 @@ module.exports = function mountAdmin(app, h) {
     else if (req.body.action === 'unread') await run('UPDATE messages SET read_at = NULL WHERE id = ?', id);
     else await run('UPDATE messages SET read_at = now() WHERE id = ?', id);
     res.redirect('/admin/messages');
+  });
+
+  // ---------- blog comments: approve or deny before they appear ----------
+  app.get('/admin/comments', async (req, res) => {
+    const pending = await all(`SELECT c.*, p.title AS post_title, p.slug AS post_slug FROM post_comments c
+      JOIN posts p ON p.id = c.post_id WHERE c.status = 'pending' ORDER BY c.created_at ASC LIMIT 200`);
+    const recent = await all(`SELECT c.*, p.title AS post_title, p.slug AS post_slug FROM post_comments c
+      JOIN posts p ON p.id = c.post_id WHERE c.status <> 'pending' ORDER BY c.reviewed_at DESC NULLS LAST LIMIT 30`);
+    view(res, 'comments', { section: 'Comments', pending, recent });
+  });
+  app.post('/admin/comments/:id', async (req, res) => {
+    const id = parseInt(req.params.id, 10) || 0;
+    const a = req.body.action;
+    if (a === 'delete') await run('DELETE FROM post_comments WHERE id = ?', id);
+    else if (a === 'approve' || a === 'deny') {
+      await run('UPDATE post_comments SET status = ?, reviewed_at = now() WHERE id = ?', a === 'approve' ? 'approved' : 'denied', id);
+      flash(req, 'ok', a === 'approve' ? 'Comment approved. It’s live on the post.' : 'Comment denied.');
+    }
+    res.redirect('/admin/comments');
   });
 
   // ---------- users & roles (admins only) ----------

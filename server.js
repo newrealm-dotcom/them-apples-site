@@ -359,11 +359,91 @@ app.get('/api/posts', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json({ posts: rows.slice(0, limit).map(blogCard), hasMore: rows.length > limit });
 });
+// ---------- blog post (works like a Totally Gone Bananas post) ----------
+// Post bodies are plain text with light Markdown: ## / ### headings, **bold**, *italic*,
+// [links](https://…), ![images](url), "- " or "1. " lists and "> " quotes. Everything is escaped first.
+const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = u => /^(https?:\/\/|\/(?!\/)|#|mailto:)/i.test(u) ? u : '#';
+function inlineMd(text) {
+  let t = escHtml(text);
+  t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, url) => `<img src="${safeUrl(url)}" alt="${alt}" loading="lazy">`);
+  t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, url) => {
+    const ext = /^https?:\/\//i.test(url) && !/howyoulikethemapples\.com/i.test(url);
+    return `<a href="${safeUrl(url)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${label}</a>`;
+  });
+  t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
+  return t;
+}
+function renderPostBody(body) {
+  const out = [];
+  String(body || '').replace(/\r/g, '').split(/\n\s*\n/).forEach(block => {
+    block = block.trim();
+    if (!block) return;
+    const lines = block.split('\n');
+    if (/^#{2,3} /.test(lines[0])) {
+      const lvl = lines[0].startsWith('### ') ? 3 : 2;
+      out.push(`<h${lvl}>${inlineMd(lines[0].replace(/^#{2,3} /, ''))}</h${lvl}>`);
+      if (lines.length > 1) out.push(`<p>${inlineMd(lines.slice(1).join(' '))}</p>`);
+    } else if (lines.every(l => /^[-*] /.test(l))) {
+      out.push('<ul>' + lines.map(l => `<li>${inlineMd(l.slice(2))}</li>`).join('') + '</ul>');
+    } else if (lines.every(l => /^\d+[.)] /.test(l))) {
+      out.push('<ol>' + lines.map(l => `<li>${inlineMd(l.replace(/^\d+[.)] /, ''))}</li>`).join('') + '</ol>');
+    } else if (lines.every(l => /^>/.test(l))) {
+      out.push(`<blockquote><p>${inlineMd(lines.map(l => l.replace(/^>\s?/, '')).join(' '))}</p></blockquote>`);
+    } else if (/^!\[[^\]]*\]\([^)\s]+\)$/.test(block)) {
+      out.push(`<figure>${inlineMd(block)}</figure>`);
+    } else {
+      out.push(`<p>${lines.map(inlineMd).join('<br>')}</p>`);
+    }
+  });
+  return out.join('\n');
+}
+const easternDateKey = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); // YYYY-MM-DD
+const longDate = d => new Date(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' });
+
 app.get('/blog/:slug', async (req, res) => {
   const post = await get('SELECT * FROM posts WHERE slug = ?', req.params.slug);
-  if (!post || (post.status !== 'published' && !(req.user && req.user.isStaff))) return notFound(res);
-  const more = await all("SELECT * FROM posts WHERE id != ? AND status = 'published' ORDER BY created_at DESC LIMIT 2", post.id);
-  res.render('post', { title: post.title, description: post.excerpt, post, more });
+  const staff = !!(req.user && req.user.isStaff);
+  if (!post || (post.status !== 'published' && !staff)) return notFound(res);
+  const [comments, sameCat, recent] = await Promise.all([
+    all("SELECT display_name, body, created_at FROM post_comments WHERE post_id = ? AND status = 'approved' ORDER BY created_at ASC", post.id),
+    post.category ? all("SELECT * FROM posts WHERE id != ? AND status = 'published' AND category = ? ORDER BY created_at DESC LIMIT 3", post.id, post.category) : [],
+    all("SELECT * FROM posts WHERE id != ? AND status = 'published' ORDER BY created_at DESC LIMIT 6", post.id)
+  ]);
+  const commentSent = req.session.commentSent === post.id;
+  if (commentSent) delete req.session.commentSent;
+  // related: same topic first, topped up with the newest posts
+  const related = sameCat.slice();
+  for (const p of recent) { if (related.length >= 3) break; if (!related.some(r => r.id === p.id)) related.push(p); }
+  res.render('post', {
+    title: post.title, description: post.excerpt, post, commentSent,
+    bodyHtml: renderPostBody(post.body),
+    dateLabel: longDate(post.created_at), dateHref: '/blog?date=' + easternDateKey(post.created_at),
+    topic: (BLOG_CATEGORIES.find(c => c.slug === post.category) || null),
+    comments: comments.map(c => ({ ...c, when: longDate(c.created_at) })),
+    related: related.map(blogCard), staff
+  });
+});
+
+app.post('/blog/:slug/comments', async (req, res) => {
+  const post = await get("SELECT id, slug, status FROM posts WHERE slug = ?", req.params.slug);
+  if (!post) return notFound(res);
+  const back = `/blog/${post.slug}#comments`;
+  if (req.body.website) return res.redirect(back); // honeypot
+  const name = String(req.body.displayName || '').trim().slice(0, 80);
+  const body = String(req.body.body || '').trim().slice(0, 4000);
+  if (post.status !== 'published') flash(req, 'err', 'Comments are only open on published posts.');
+  else if (!name || body.length < 2) flash(req, 'err', 'Please add your name and a comment.');
+  else if (!(await turnstileOk(req))) flash(req, 'err', 'Please finish the quick “are you human” check and try again.');
+  else {
+    const recentFromHere = await get("SELECT COUNT(*)::int AS n FROM post_comments WHERE post_id = ? AND display_name = ? AND created_at > now() - interval '1 minute'", post.id, name);
+    if (recentFromHere && recentFromHere.n > 0) flash(req, 'err', 'Hang on a moment before posting another comment.');
+    else {
+      await run('INSERT INTO post_comments (post_id, user_id, display_name, body) VALUES (?, ?, ?, ?)', post.id, req.user ? req.user.id : null, name, body);
+      req.session.commentSent = post.id;
+    }
+  }
+  res.redirect(back);
 });
 
 app.get('/our-faves', async (req, res) => {

@@ -11,6 +11,7 @@
   <li><b><%= counts.members %></b><span>Members</span></li>
   <li><b><%= counts.subscribers %></b><span>Newsletter</span></li>
   <li><b><%= counts.tipsRecent %></b><span>Ratings this week</span></li>
+  <li class="<%= counts.comments ? 'is-alert' : '' %>"><b><%= counts.comments %></b><span>Comments to review</span></li>
   <li class="<%= counts.unread ? 'is-alert' : '' %>"><b><%= counts.unread %></b><span>Unread messages</span></li>
 </ul>
 <div class="admin-actions">

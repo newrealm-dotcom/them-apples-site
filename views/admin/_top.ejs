@@ -12,7 +12,7 @@
       ['/admin', 'Overview'], ['/admin/members', 'Members'], ['/admin/homepage', 'Homepage'],
       ['/admin/recipes', 'Recipes'], ['/admin/categories', 'Recipe categories'], ['/admin/posts', 'Blog'],
       ['/admin/blog-categories', 'Blog categories'], ['/admin/tags', 'Tags'], ['/admin/our-faves', 'Our Faves'],
-      ['/admin/review', 'Review queue', counts.pending], ['/admin/tips', 'Ratings & tips'],
+      ['/admin/review', 'Review queue', counts.pending], ['/admin/comments', 'Comments', counts.comments], ['/admin/tips', 'Ratings & tips'],
       ['/admin/messages', 'Messages', counts.unread], ['/admin/newsletter', 'Newsletter']
     ];
     if (isAdminRole) links.push(['/admin/users', 'Users']);
@@ -22,9 +22,10 @@
       <a href="<%= l[0] %>" class="<%= active ? 'active' : '' %>" <%- active ? 'aria-current="page"' : '' %>><%= l[1] %><% if (l[2]) { %> <span class="admin-badge" aria-label="<%= l[2] %> new"><%= l[2] %></span><% } %></a>
     <% }) %>
   </nav>
-  <% if (counts.pending || counts.unread) { %>
+  <% if (counts.pending || counts.unread || counts.comments) { %>
     <div class="admin-alerts" aria-label="Needs attention">
       <% if (counts.pending) { %><div class="notice admin-alert"><span><%= counts.pending === 1 ? 'There’s 1 new recipe waiting in the review queue.' : 'There are ' + counts.pending + ' recipes waiting in the review queue.' %></span><a class="btn btn-red" href="/admin/review">Review</a></div><% } %>
+      <% if (counts.comments) { %><div class="notice admin-alert"><span><%= counts.comments === 1 ? 'There’s 1 blog comment waiting for approval.' : 'There are ' + counts.comments + ' blog comments waiting for approval.' %></span><a class="btn btn-red" href="/admin/comments">Review</a></div><% } %>
       <% if (counts.unread) { %><div class="notice admin-alert"><span><%= counts.unread === 1 ? 'You have 1 unread contact message.' : 'You have ' + counts.unread + ' unread contact messages.' %></span><a class="btn btn-ghost" href="/admin/messages">Read</a></div><% } %>
     </div>
   <% } %>

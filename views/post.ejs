@@ -1,15 +1,91 @@
 <%- include('partials/head') %>
-<article class="wrap narrow section prose">
-  <nav class="crumbs"><a href="/blog">Blog</a></nav>
-  <% if (post.status !== 'published') { %><div class="notice">This post is a <b>draft</b>. Only editors can see it.</div><% } %>
-  <% if (post.cover) { %><img src="<%= post.cover %>" alt="" style="width:100%;border-radius:18px;border:2px solid var(--brown);margin-bottom:16px"><% } %>
-  <h1><%= post.title %></h1>
-  <% if (user && user.isStaff) { %><p><a href="/admin/posts/<%= post.id %>/edit">Edit post</a></p><% } %>
-  <p class="muted"><%= fmtDate(post.created_at) %></p>
-  <% post.body.split(/\n\s*\n/).forEach(function(block){ block = block.trim(); %>
-    <% if (block.startsWith('## ')) { var lines = block.split('\n'); %><h2><%= lines[0].slice(3) %></h2><% if (lines.length > 1) { %><p><%= lines.slice(1).join(' ') %></p><% } %>
-    <% } else { %><p><%= block %></p><% } %>
-  <% }) %>
-  <% if (more.length) { %><hr><h2>Keep reading</h2><ul><% more.forEach(function(m){ %><li><a href="/blog/<%= m.slug %>"><%= m.title %></a></li><% }) %></ul><% } %>
+<article class="wrap blog-post">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a href="/">Home</a>
+    <span class="crumbs-sep" aria-hidden="true">/</span>
+    <a href="/blog">Blog</a>
+    <span class="crumbs-sep" aria-hidden="true">/</span>
+    <span class="crumbs-current"><%= post.title %></span>
+  </nav>
+  <header class="page-head">
+    <% if (post.status !== 'published') { %><p class="status">Draft: only editors can see this</p><% } %>
+    <h1><%= post.title %></h1>
+    <p class="blog-byline">
+      <span class="blog-byline-item"><strong>Date:</strong> <a href="<%= dateHref %>"><%= dateLabel %></a></span>
+      <% if (topic) { %><span class="blog-byline-item"><strong>Topic:</strong> <a href="/blog?category=<%= encodeURIComponent(topic.slug) %>"><%= topic.name %></a></span><% } %>
+      <span class="blog-byline-item"><strong>Author:</strong> <span>How You Like Them Apples</span></span>
+    </p>
+    <% if (staff) { %><p class="blog-post-edit"><a class="btn btn-ghost btn-small" href="/admin/posts/<%= post.id %>/edit">Edit in admin</a></p><% } %>
+  </header>
+
+  <div class="blog-hero">
+    <% if (post.cover) { %>
+      <img src="<%= post.cover %>" alt="" width="1200" height="675" fetchpriority="high">
+    <% } else { %>
+      <%# IMAGE PLACEHOLDER: add a cover image to this post in Admin → Blog and it shows here %>
+      <div class="blog-hero-ph" role="img" aria-label="Cover image coming soon"><span>Cover image goes here</span><small>Add one in Admin → Blog · about 1200 × 675</small></div>
+    <% } %>
+  </div>
+
+  <div class="blog-body"><%- bodyHtml %></div>
+
+  <section class="blog-comments" id="comments" aria-labelledby="post-comments-h">
+    <h2 id="post-comments-h">Comments</h2>
+    <% if (comments.length) { %>
+      <ul class="blog-comment-list">
+        <% comments.forEach(function(c){ %>
+          <li class="blog-comment">
+            <p class="blog-comment-meta"><strong><%= c.display_name %></strong><span><%= c.when %></span></p>
+            <p class="blog-comment-body"><%= c.body %></p>
+          </li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p class="blog-comments-empty">No comments yet. Be the first.</p>
+    <% } %>
+    <% if (post.status !== 'published') { %>
+      <p class="muted">Comments open when this post is published.</p>
+    <% } else if (commentSent) { %>
+      <p class="blog-comment-thanks" role="status">Thanks! Your comment will show up after we approve it.</p>
+    <% } else { %>
+      <form class="blog-comment-form" method="post" action="/blog/<%= post.slug %>/comments">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label>Name<input name="displayName" autocomplete="name" maxlength="80" required value="<%= user ? user.username : '' %>"></label>
+        <label>Comment<textarea name="body" rows="4" maxlength="4000" required></textarea></label>
+        <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+        <% if (turnstileSiteKey) { %><div class="cf-turnstile" data-sitekey="<%= turnstileSiteKey %>" data-theme="light" data-action="comment"></div><% } %>
+        <div><button class="btn btn-red" type="submit">Post comment</button></div>
+        <p class="muted small">Comments are reviewed before they appear on the post.</p>
+      </form>
+    <% } %>
+  </section>
 </article>
+
+<% if (related.length) { %>
+<section class="wrap blog-post blog-related" aria-labelledby="related-posts-h">
+  <div class="blog-related-head">
+    <div>
+      <h2 id="related-posts-h">Related posts</h2>
+      <p>More from the blog.</p>
+    </div>
+    <a class="btn btn-ghost btn-small" href="/blog">View all posts</a>
+  </div>
+  <ul class="blog-cover-grid">
+    <% related.forEach(function(p){ %>
+    <li class="blog-cover-card">
+      <a href="/blog/<%= p.slug %>" class="blog-cover-card-link">
+        <% if (p.cover) { %><img src="<%= p.cover %>" alt="" width="800" height="600" loading="lazy"><% } else { %><span class="blog-cover-card-ph"></span><% } %>
+        <span class="blog-cover-card-shade" aria-hidden="true"></span>
+        <span class="blog-cover-card-copy">
+          <span class="blog-cover-card-title"><%= p.title %></span>
+          <% if (p.topic) { %><span class="blog-cover-card-topic"><%= p.topic %></span><% } %>
+          <% if (p.excerpt) { %><span class="blog-cover-card-excerpt"><%= p.excerpt %></span><% } %>
+        </span>
+      </a>
+    </li>
+    <% }) %>
+  </ul>
+</section>
+<% } %>
+<div style="height:3rem"></div>
 <%- include('partials/foot') %>

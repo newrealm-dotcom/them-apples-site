@@ -138,6 +138,17 @@ ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ;
 ALTER TABLE recipes ADD COLUMN IF NOT EXISTS gallery TEXT NOT NULL DEFAULT '[]';
 ALTER TABLE recipes ADD COLUMN IF NOT EXISTS equipment TEXT NOT NULL DEFAULT '[]';
 ALTER TABLE recipes ADD COLUMN IF NOT EXISTS adapted_url TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS post_comments (
+  id SERIAL PRIMARY KEY,
+  post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  user_id INTEGER,
+  display_name TEXT NOT NULL,
+  body TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  reviewed_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS post_comments_post_status ON post_comments (post_id, status);
 UPDATE posts SET category = 'varieties' WHERE category = '' AND slug = 'which-apple-for-which-job-a-no-nonsense-field-guide';
 UPDATE posts SET category = 'kitchen-tests' WHERE category = '' AND slug = 'how-to-keep-cut-apples-from-browning';
 UPDATE posts SET category = 'orchard-trips' WHERE category = '' AND slug = 'a-weekend-at-the-cider-mill';
