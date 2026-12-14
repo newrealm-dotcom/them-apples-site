@@ -1,17 +1,27 @@
+<%# Recipe card, styled like the Bananas homepage cards %>
+<% var fav = typeof favIds !== 'undefined' && favIds && favIds.has && favIds.has(r.id); %>
 <article class="card">
-  <a class="card-img" href="/recipes/<%= r.slug %>" tabindex="-1" aria-hidden="true"><%- include('art', { r: r }) %></a>
+  <div class="card-media">
+    <a class="card-img" href="/recipes/<%= r.slug %>" tabindex="-1" aria-hidden="true"><%- include('art', { r: r }) %></a>
+    <% if (r.premium) { %><span class="card-badge" title="Free members only">🔒 Premium</span><% } %>
+    <% if (user) { %>
+      <form method="post" action="/recipes/<%= r.slug %>/favorite" class="card-fav-form">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="card-fav" aria-pressed="<%= fav ? 'true' : 'false' %>" aria-label="<%= fav ? 'Remove from favorites' : 'Save to favorites' %>: <%= r.title %>">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>
+        </button>
+      </form>
+    <% } else { %>
+      <a class="card-fav" href="/login?next=<%= encodeURIComponent('/recipes/' + r.slug) %>" aria-label="Log in to save <%= r.title %>">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>
+      </a>
+    <% } %>
+    <a class="card-cat" href="/recipes?category=<%= r.category %>"><%= r.categoryName %></a>
+  </div>
   <div class="card-body">
-    <div class="card-meta">
-      <a class="chip chip-cat" href="/recipes?category=<%= r.category %>"><%= r.categoryName %></a>
-      <% if (r.extraList.length) { %><span class="chip chip-more" title="Also in other categories">+<%= r.extraList.length %></span><% } %>
-      <% if (r.premium) { %><span class="chip chip-premium" title="Free members only">🔒 Members</span><% } %>
-    </div>
     <h3><a href="/recipes/<%= r.slug %>"><%= r.title %></a></h3>
     <p><%= r.description %></p>
-    <div class="card-foot">
-      <span>⏱ <%= fmtTime(r.totalMin) %></span><span><%= r.difficultyName %></span>
-      <% if (r.avg_stars) { %><span title="<%= r.rating_count %> ratings">🍎 <%= Number(r.avg_stars).toFixed(1) %></span><% } %>
-    </div>
-    <div class="tags"><% r.tagList.slice(0,3).forEach(function(t){ %><a href="/recipes?tag=<%= encodeURIComponent(t) %>">#<%= t %></a><% }) %></div>
+    <% if (r.tagList.length) { %><div class="card-tags"><% r.tagList.slice(0, 3).forEach(function (t) { %><a href="/recipes?tag=<%= encodeURIComponent(t) %>"><%= t %></a><% }) %></div><% } %>
+    <div class="card-foot"><a class="card-open" href="/recipes/<%= r.slug %>" aria-label="Open <%= r.title %>">Open</a></div>
   </div>
 </article>

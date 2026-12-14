@@ -94,6 +94,9 @@ app.use(async (req, res, next) => {
   res.locals.fmtTime = fmtTime;
   res.locals.fmtDate = fmtDate;
   res.locals.fmtQty = fmtQty;
+  res.locals.favIds = req.user && req.method === 'GET'
+    ? new Set((await all('SELECT recipe_id FROM favorites WHERE user_id = ?', req.user.id)).map(f => f.recipe_id))
+    : new Set();
   next();
 });
 
@@ -152,7 +155,7 @@ const notFound = res => res.status(404).render('error', { title: 'Not found', me
 
 // ---------- pages ----------
 app.get('/', async (req, res) => {
-  const fresh = (await searchRecipes({ limit: 6 })).recipes;
+  const fresh = (await searchRecipes({ limit: 8 })).recipes;
   const posts = await all("SELECT * FROM posts WHERE status = 'published' ORDER BY created_at DESC LIMIT 3");
   const promoRow = await get("SELECT value FROM settings WHERE key = 'promo'");
   const promo = promoRow ? JSON.parse(promoRow.value) : null;

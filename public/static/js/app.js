@@ -54,6 +54,21 @@
     });
   }
 
+  // recipe cards: heart saves to favorites without leaving the page
+  document.addEventListener('submit', async e => {
+    const f = e.target.closest('.card-fav-form');
+    if (!f) return;
+    e.preventDefault();
+    const btn = $('.card-fav', f);
+    try {
+      const res = await fetch(f.action, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)) });
+      if (!res.ok) throw new Error();
+      const { favorite } = await res.json();
+      btn.setAttribute('aria-pressed', String(favorite));
+      btn.setAttribute('aria-label', (favorite ? 'Remove from favorites' : 'Save to favorites') + btn.getAttribute('aria-label').replace(/^[^:]*/, ''));
+    } catch (err) { f.submit(); }
+  });
+
   // recipes: load more
   const more = $('#load-more');
   more?.addEventListener('click', async () => {
