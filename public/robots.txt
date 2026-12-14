@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /admin
+Disallow: /profile
+Disallow: /api/
+Allow: /
+
+Sitemap: https://howyoulikethemapples.vercel.app/feed.xml
