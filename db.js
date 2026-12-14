@@ -116,6 +116,24 @@ CREATE TABLE IF NOT EXISTS scores (
 );
 `;
 
+// The admin account follows ADMIN_PASSWORD: created if missing, password updated if it changed.
+async function ensureAdmin() {
+  const pw = process.env.ADMIN_PASSWORD;
+  if (!pw) return;
+  const bcrypt = require('bcryptjs');
+  const q = (t, p) => getDriver().query(toPg(t), p).then(r => r.rows);
+  const [admin] = await q("SELECT id, password_hash FROM users WHERE lower(username) = 'orchardkeeper'");
+  if (!admin) {
+    const email = (process.env.ADMIN_EMAIL || 'admin@example.com').toLowerCase();
+    const [row] = await q(`INSERT INTO users (email, username, password_hash, is_admin, bio) VALUES (?, 'OrchardKeeper', ?, 1, ?)
+      ON CONFLICT DO NOTHING RETURNING id`, [email, bcrypt.hashSync(pw, 10), 'Head picker. Professional apple pusher.']);
+    if (row) await q('UPDATE recipes SET author_id = ? WHERE author_id IS NULL AND status = ?', [row.id, 'published']);
+    else console.error('Could not create admin: ADMIN_EMAIL is already used by another account.');
+  } else if (!bcrypt.compareSync(pw, admin.password_hash)) {
+    await q('UPDATE users SET password_hash = ?, is_admin = 1 WHERE id = ?', [bcrypt.hashSync(pw, 10), admin.id]);
+  }
+}
+
 // Write SQL with ? placeholders; they're converted to $1, $2… for Postgres.
 function toPg(sql) { let i = 0; return sql.replace(/\?/g, () => `$${++i}`); }
 
@@ -126,6 +144,7 @@ function ready() {
       await getDriver().exec(SCHEMA);
       const { rows } = await getDriver().query('SELECT COUNT(*)::int AS n FROM recipes');
       if (rows[0].n === 0) await require('./seed').seed();
+      await ensureAdmin();
     })().catch(err => { readyPromise = null; throw err; });
   }
   return readyPromise;

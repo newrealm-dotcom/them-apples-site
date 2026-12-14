@@ -111,6 +111,7 @@ function requireUser(req, res, next) {
 }
 function requireAdmin(req, res, next) {
   if (req.user && req.user.is_admin) return next();
+  if (!req.user && req.method === 'GET') return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
   res.status(404).render('error', { title: 'Not found', message: 'That page fell off the tree.' });
 }
 function safeNext(n, fallback = '/profile') { return typeof n === 'string' && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\') ? n : fallback; }
