@@ -1,4 +1,4 @@
-// Front-end behavior: theme, nav, load more, servings scaler, ingredient checkboxes, favorites, share, zones
+// Front-end behavior: theme, nav, load more, servings scaler, ingredient checkboxes, favorites, share
 (function () {
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -84,19 +84,5 @@
       try { await navigator.clipboard.writeText(location.href); e.target.textContent = 'Link copied!'; }
       catch (err) { window.prompt('Copy this link:', location.href); }
     });
-  }
-
-  // grow zones
-  if (window.APPLE_ZONES) {
-    const rows = window.APPLE_ZONES;
-    $('#zone-table').innerHTML = rows.map(([n, a, b, c, h, u]) => `<tr><td><b>${n}</b></td><td>${a}–${b}</td><td>${c}</td><td>${h}</td><td>${u}</td></tr>`).join('');
-    $$('.zone-btn').forEach(btn => btn.addEventListener('click', () => {
-      const z = Number(btn.dataset.zone);
-      $$('.zone-btn').forEach(b => b.setAttribute('aria-pressed', b === btn));
-      const fits = rows.filter(r => z >= r[1] && z <= r[2]);
-      $('#zone-result').innerHTML = fits.length
-        ? `<h3>${fits.length} varieties for zone ${z}</h3><ul>${fits.map(r => `<li><b>${r[0]}</b><br><small>${r[5]} · harvest ${r[4]}</small></li>`).join('')}</ul>`
-        : `<p>Zone ${z} is a tough spot for apples. Try a container tree or a cold-hardy crabapple.</p>`;
-    }));
   }
 })();

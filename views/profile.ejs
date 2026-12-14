@@ -2,7 +2,7 @@
 <section class="wrap section">
   <div class="profile-head">
     <div class="avatar" aria-hidden="true"><%= user.username[0].toUpperCase() %></div>
-    <div><h1><%= user.username %>’s Orchard</h1><p class="muted">Member since <%= fmtDate(user.created_at) %><% if (best) { %> · Apple Catch best: <%= best %><% } %></p><% if (user.bio) { %><p><%= user.bio %></p><% } %></div>
+    <div><h1><%= user.username %>’s Orchard</h1><p class="muted">Member since <%= fmtDate(user.created_at) %></p><% if (user.bio) { %><p><%= user.bio %></p><% } %></div>
     <div class="profile-actions">
       <% if (user.isStaff) { %><a class="btn btn-ghost" href="/admin">Admin</a><% } %>
       <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-ghost">Log out</button></form>

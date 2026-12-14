@@ -19,7 +19,7 @@
     <a class="brand" href="/"><img src="/static/img/logo-small.png" alt="" width="56" height="56"><span>How You Like<br><b>Them Apples</b></span></a>
     <button class="nav-toggle" aria-expanded="false" aria-controls="nav" aria-label="Menu">☰</button>
     <nav id="nav" class="main-nav">
-      <% [['/recipes','Recipes'],['/blog','Blog'],['/our-faves','Our Faves'],['/merch','Merch'],['/about','About'],['/grow-zones','Grow Zones']].forEach(function(l){ %>
+      <% [['/recipes','Recipes'],['/blog','Blog'],['/our-faves','Our Faves'],['/merch','Merch'],['/about','About']].forEach(function(l){ %>
         <a href="<%= l[0] %>" class="<%= path.startsWith(l[0]) ? 'active' : '' %>"><%= l[1] %></a>
       <% }) %>
       <span class="nav-actions">

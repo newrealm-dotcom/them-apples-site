@@ -69,7 +69,8 @@ app.get('/photos/:name', async (req, res, next) => {
     require('stream').Readable.fromWeb(result.stream).pipe(res);
   } catch (e) { next(e); }
 });
-app.get('/game', (req, res) => res.redirect(301, '/game.html'));
+// Removed pages: send old links home
+app.get(['/game', '/game.html', '/grow-zones'], (req, res) => res.redirect(301, '/'));
 
 // ---------- request helpers ----------
 app.use(async (req, res, next) => {
@@ -214,7 +215,6 @@ app.get('/our-faves', async (req, res) => {
   res.render('faves', { title: 'Our Faves', faves, top });
 });
 app.get('/about', (req, res) => res.render('about', { title: 'About' }));
-app.get('/grow-zones', (req, res) => res.render('zones', { title: 'Apple Growing Zones' }));
 app.get('/merch', (req, res) => res.render('merch', { title: 'Merch' }));
 app.get('/terms', (req, res) => res.render('legal', { title: 'Terms of Use', kind: 'terms' }));
 app.get('/policy', (req, res) => res.render('legal', { title: 'Privacy Policy', kind: 'policy' }));
@@ -271,8 +271,7 @@ app.get('/profile', requireUser, async (req, res) => {
     WHERE ra.user_id = ? ORDER BY ra.created_at DESC`, req.user.id);
   const submitted = (await all('SELECT * FROM recipes WHERE author_id = ? ORDER BY created_at DESC', req.user.id)).map(hydrateRecipe);
   const subscribed = !!(await get('SELECT 1 FROM subscribers WHERE email = lower(?)', req.user.email));
-  const best = (await get('SELECT MAX(score) AS s FROM scores WHERE user_id = ?', req.user.id)).s;
-  res.render('profile', { title: 'My Orchard', favorites, made, submitted, subscribed, best });
+  res.render('profile', { title: 'My Orchard', favorites, made, submitted, subscribed });
 });
 
 app.post('/profile', requireUser, async (req, res) => {
@@ -437,19 +436,6 @@ app.post('/contact', async (req, res) => {
   res.redirect('/about#contact');
 });
 
-// ---------- game leaderboard ----------
-app.get('/api/scores', async (req, res) => {
-  res.json(await all(`SELECT MAX(name) AS name, MAX(score) AS score FROM scores
-    GROUP BY COALESCE(user_id::text, 'guest:' || name) ORDER BY score DESC LIMIT 10`));
-});
-app.post('/api/scores', async (req, res) => {
-  const score = parseInt(req.body.score, 10);
-  if (!(score >= 0 && score < 100000)) return res.status(400).json({ error: 'bad score' });
-  const name = req.user ? req.user.username : (String(req.body.name || 'Guest').replace(/[^\w ]/g, '').slice(0, 16) || 'Guest');
-  await run('INSERT INTO scores (user_id, name, score) VALUES (?, ?, ?)', req.user ? req.user.id : null, name, score);
-  res.json({ ok: true });
-});
-app.get('/api/session', (req, res) => res.json({ csrf: req.session.csrf, user: req.user ? req.user.username : null }));
 
 // ---------- admin ----------
 require('./admin')(app, { flash, slugify, uniqueSlug, savePhoto, parseGroups, notFound, upload, csrfOk, fmtQty });

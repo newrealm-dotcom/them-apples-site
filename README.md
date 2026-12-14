@@ -1,6 +1,6 @@
 # How You Like Them Apples
 
-An apple recipe and community site: recipes with search and filters, free member accounts that unlock members-only recipes, favorites, "I made it" ratings and tips, recipe submissions with photos and an editor review queue, a blog, Our Faves, a grow zones guide, an Apple Catch game with a leaderboard, newsletter signup, a contact form, RSS and dark mode.
+An apple recipe and community site: recipes with search and filters, free member accounts that unlock members-only recipes, favorites, "I made it" ratings and tips, recipe submissions with photos and an editor review queue, a blog, Our Faves, newsletter signup, a contact form, RSS and dark mode.
 
 Colors come from the logo: cream `#FEF1DA`, brown `#441401`, apple red `#FB4225`, leaf gold `#DDC03C`, stem orange `#EE9851`.
 
@@ -48,8 +48,7 @@ Locally, with no `DATABASE_URL` set, the site uses PGlite, a built-in copy of Po
 | `/profile` | "My Orchard": favorites, rated recipes, submissions, bio and newsletter setting |
 | `/admin` | Back office for editors and admins (see below) |
 | `/blog`, `/blog/:slug` | Blog |
-| `/our-faves`, `/about` (with contact form), `/grow-zones`, `/merch`, `/terms`, `/policy` | Content pages |
-| `/game` | Apple Catch game with a shared leaderboard |
+| `/our-faves`, `/about` (with contact form), `/merch`, `/terms`, `/policy` | Content pages |
 | `/feed.xml` | RSS feed of recipes and posts |
 
 ## Admin
@@ -80,7 +79,7 @@ Roles: members submit recipes for review. Editors manage all content and publish
 - `vercel.json`: makes sure the templates ship with the function
 - `seed.js`: sample content
 - `views/`: EJS templates (`partials/` has the header, footer and recipe card)
-- `public/`: served by Vercel's CDN. `public/static/` has CSS, JS and images; `public/game.html` is the game
+- `public/`: served by Vercel's CDN. `public/static/` has CSS, JS and images
 
 ## Before going live
 
