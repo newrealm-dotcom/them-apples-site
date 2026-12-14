@@ -1,7 +1,18 @@
 <%- include('partials/head') %>
-<section class="wrap section">
-  <h1>All recipes</h1>
-  <p class="lead">Search by name, or type ingredients you already have and we’ll find a match.</p>
+<% var activeCat = categories.find(function (c) { return c.slug === filters.category; }); %>
+<div class="recipes-index">
+<section class="ri-hero">
+  <div class="wrap ri-hero-inner">
+    <div class="ri-copy">
+      <h1><%= activeCat ? activeCat.name : 'Every apple recipe' %></h1>
+      <p class="lead">Every great recipe starts with what’s in the fruit bowl. Filter by category or tag, or search for ingredients you already have. From quick snacks to slow Sunday pies, there’s a match for every apple, crisp or a little soft.</p>
+    </div>
+    <div class="ri-art" aria-hidden="true"><img class="ri-peek" src="/static/img/hungry-apple.webp" alt="" width="612" height="720"></div>
+  </div>
+</section>
+<div class="ri-rule" aria-hidden="true"></div>
+<section class="ri-panel">
+<div class="wrap">
   <form class="filters" action="/recipes" method="get">
     <label class="sr" for="q">Search</label>
     <input id="q" type="search" name="q" value="<%= filters.q %>" placeholder="Search recipes or ingredients">
@@ -23,5 +34,7 @@
   </div>
   <% if (!recipes.length) { %><p class="empty">No apples in that basket. Try a different search.</p><% } %>
   <% if (hasMore) { %><div class="center"><button class="btn btn-ghost" id="load-more">Load more</button></div><% } %>
+</div>
 </section>
+</div>
 <%- include('partials/foot') %>

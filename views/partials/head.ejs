@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/static/css/style.css">
 <script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
-<body class="<%= path === '/' ? 'is-home is-wide' : (['/recipes','/blog','/our-faves','/about','/profile','/terms','/policy'].indexOf(path) > -1 ? 'is-wide' : '') %>">
+<body class="<%= path === '/' ? 'is-home is-wide' : path === '/recipes' ? 'is-recipes is-wide' : (['/blog','/our-faves','/about','/profile','/terms','/policy'].indexOf(path) > -1 ? 'is-wide' : '') %>">
 <a class="skip" href="#main">Skip to content</a>
 <%
   var blogActive = path.startsWith('/blog') || path.startsWith('/our-faves');
