@@ -1,19 +1,150 @@
 <%- include('_top') %>
-<div class="admin-sec-head"><div><h2><%= post.id ? 'Edit post' : 'New blog post' %></h2><p class="muted">Separate paragraphs with a blank line. Start a line with “## ” for a heading.</p></div>
-  <% if (post.id) { %><a class="btn btn-ghost" href="/blog/<%= post.slug %>"><%= post.status === 'published' ? 'View post' : 'Preview' %></a><% } %></div>
-<% if (error) { %><div class="notice notice-err" role="alert"><%= error %></div><% } %>
-<form method="post" action="<%= post.id ? '/admin/posts/' + post.id : '/admin/posts' %>" enctype="multipart/form-data" class="stack admin-form">
+<div class="admin-sec-head">
+  <div><h2><%= post.id ? 'Edit post' : 'New blog post' %></h2><p class="muted"><%= post.id ? post.title : 'Fill in the post details, then optionally upload JSON for the document head.' %></p></div>
+  <% if (post.id) { %><a class="btn btn-ghost btn-small" href="/blog/<%= post.slug %>"><%= post.status === 'published' ? 'View post' : 'Preview' %></a><% } %>
+</div>
+<form method="post" action="<%= post.id ? '/admin/posts/' + post.id : '/admin/posts' %>" enctype="multipart/form-data" class="post-editor stack" data-post-form novalidate>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
-  <label>Title<input name="title" required maxlength="160" value="<%= post.title || '' %>"></label>
-  <% if (post.id) { %><label>URL slug <small>/blog/<%= post.slug %></small><input name="slug" value="<%= post.slug %>" maxlength="80"></label><% } %>
-  <label>Excerpt <small>Shows on cards and in the RSS feed.</small><textarea name="excerpt" rows="2" maxlength="400"><%= post.excerpt || '' %></textarea></label>
-  <label>Body<textarea name="body" rows="16" required><%= post.body || '' %></textarea></label>
-  <div class="row">
-    <label>Category<select name="category"><option value="">None</option><% blogCategories.forEach(function(c){ %><option value="<%= c.slug %>" <%= post.category === c.slug ? 'selected' : '' %>><%= c.name %></option><% }) %></select></label>
-    <label>Status<select name="status"><option value="draft" <%= post.status !== 'published' ? 'selected' : '' %>>Draft</option><option value="published" <%= post.status === 'published' ? 'selected' : '' %>>Published</option></select></label>
+  <% if (errors.length) { %>
+    <div class="post-editor-errors" role="alert">
+      <p>Couldn’t publish yet</p>
+      <ul><% errors.forEach(function(e){ %><li><%= e %></li><% }) %></ul>
+    </div>
+  <% } %>
+  <div class="post-editor-errors" role="alert" data-client-errors hidden><p>Couldn’t publish yet</p><ul></ul></div>
+
+  <div class="f">
+    <label for="post-seo-title">SEO title</label>
+    <input id="post-seo-title" name="seoTitle" maxlength="70" value="<%= post.seo_title || '' %>">
+    <p class="hint">Used in the browser tab and search results. Leave blank to use the post title.</p>
   </div>
-  <label>Cover image <small>Optional. JPG, PNG or WebP up to 4 MB.</small><input type="file" name="cover" accept="image/jpeg,image/png,image/webp"></label>
-  <% if (post.cover) { %><div class="admin-thumb-row"><img src="<%= post.cover %>" alt="" class="admin-thumb-lg"><label class="check"><input type="checkbox" name="removeCover"> Remove cover</label></div><% } %>
-  <button class="btn btn-red"><%= post.id ? 'Save post' : 'Create post' %></button>
+  <div class="f">
+    <label for="post-meta-description">Meta description</label>
+    <textarea id="post-meta-description" name="metaDescription" rows="2" maxlength="160"><%= post.meta_description || '' %></textarea>
+    <p class="hint">Search-result snippet. Leave blank to use the excerpt.</p>
+  </div>
+  <div class="f">
+    <label for="post-slug">URL slug</label>
+    <input id="post-slug" name="slug" value="<%= post.slug || '' %>" placeholder="my-blog-post" autocomplete="off" spellcheck="false" maxlength="80" data-slug data-touched="<%= post.slug ? '1' : '' %>">
+    <p class="hint">Appears in <code>/blog/<span data-slug-preview><%= post.slug || 'your-slug' %></span></code>. Auto-fills from the title until you edit it.</p>
+  </div>
+  <div class="f">
+    <label for="post-title">Title</label>
+    <input id="post-title" name="title" maxlength="160" value="<%= post.title || '' %>" data-title>
+  </div>
+  <div class="f">
+    <label for="post-excerpt">Excerpt</label>
+    <textarea id="post-excerpt" name="excerpt" rows="2" maxlength="400"><%= post.excerpt || '' %></textarea>
+    <p class="hint">Shows on blog cards and in the RSS feed. Leave blank to use the start of the post.</p>
+  </div>
+
+  <fieldset class="f" id="post-categories">
+    <legend>Category</legend>
+    <p class="hint">Blog categories only, separate from recipe categories. Type a new one or tick an existing one.</p>
+    <div class="tag-add">
+      <input id="post-category" maxlength="40" placeholder="e.g. Variety guides, Orchard trips" data-new-category>
+      <button type="button" class="btn btn-ghost btn-small" data-add-category>Add</button>
+    </div>
+    <div class="tagbox" role="group" aria-label="Existing blog categories" data-category-box>
+      <% blogCategories.forEach(function(c){ %><label><input type="checkbox" name="categories" value="<%= c.slug %>"<%= selectedCats.indexOf(c.slug) > -1 ? ' checked' : '' %>> <%= c.name %></label><% }) %>
+    </div>
+  </fieldset>
+
+  <details class="tag-accordion" id="post-tags">
+    <summary class="tag-accordion-summary"><span>Tags</span><span class="tag-accordion-meta"><span data-tag-count><%= selectedTags.length ? selectedTags.length + ' selected' : 'Optional' %></span><span class="tag-accordion-chevron" aria-hidden="true"></span></span></summary>
+    <div class="tag-accordion-body">
+      <p class="hint">Same tag list as recipes. Tick tags or add your own.</p>
+      <div class="tagbox" data-tag-box>
+        <% tagChoices.forEach(function(t){ %><label><input type="checkbox" name="tags" value="<%= t %>"<%= selectedTags.indexOf(t) > -1 ? ' checked' : '' %>> <%= t %></label><% }) %>
+      </div>
+      <div class="tag-add">
+        <label class="sr" for="post-tag-in">Add custom tags</label>
+        <input id="post-tag-in" name="customTags" placeholder="tag one, tag two, tag three…" data-custom-tags>
+        <button type="button" class="btn btn-ghost btn-small" data-add-tags>Add tags</button>
+      </div>
+      <p class="hint">Separate multiple tags with commas. Letters, numbers, spaces or hyphens.</p>
+      <p class="f-err" data-tag-err hidden></p>
+    </div>
+  </details>
+
+  <div class="f">
+    <label id="post-body-label">Body</label>
+    <div class="wysiwyg" data-editor>
+      <div class="wysiwyg-bar">
+        <div class="wysiwyg-toolbar" role="toolbar" aria-label="Formatting">
+          <button type="button" data-cmd="bold" aria-label="Bold" title="Bold"><b>B</b></button>
+          <button type="button" data-cmd="italic" aria-label="Italic" title="Italic"><i>I</i></button>
+          <button type="button" data-cmd="underline" aria-label="Underline" title="Underline"><u>U</u></button>
+          <button type="button" data-cmd="strikeThrough" aria-label="Strikethrough" title="Strikethrough"><s>S</s></button>
+          <span class="wysiwyg-sep" aria-hidden="true"></span>
+          <button type="button" data-block="h2" aria-label="Heading 2" title="Heading 2">H2</button>
+          <button type="button" data-block="h3" aria-label="Heading 3" title="Heading 3">H3</button>
+          <button type="button" data-block="p" aria-label="Paragraph" title="Paragraph">¶</button>
+          <span class="wysiwyg-sep" aria-hidden="true"></span>
+          <button type="button" data-cmd="insertUnorderedList" aria-label="Bullet list" title="Bullet list">• List</button>
+          <button type="button" data-cmd="insertOrderedList" aria-label="Numbered list" title="Numbered list">1. List</button>
+          <button type="button" data-block="blockquote" aria-label="Block quote" title="Block quote">❝</button>
+          <span class="wysiwyg-sep" aria-hidden="true"></span>
+          <button type="button" data-link aria-label="Link" title="Link">Link</button>
+          <button type="button" data-cmd="unlink" aria-label="Remove link" title="Remove link">Unlink</button>
+          <button type="button" data-image aria-label="Insert image by URL" title="Insert image by URL">Image</button>
+          <button type="button" data-cmd="removeFormat" aria-label="Clear formatting" title="Clear formatting">Clear</button>
+        </div>
+        <div class="wysiwyg-mode" role="group" aria-label="Editor mode">
+          <button type="button" data-mode="visual" aria-pressed="true">Visual</button>
+          <button type="button" data-mode="code" aria-pressed="false">Code</button>
+        </div>
+      </div>
+      <div class="wysiwyg-content" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="post-body-label" data-visual><%- bodyHtml %></div>
+      <textarea class="wysiwyg-code" name="body" rows="18" spellcheck="false" aria-label="Body HTML" data-code hidden><%= bodyHtml %></textarea>
+    </div>
+    <p class="hint">Switch between Visual and Code to edit formatted content or raw HTML.</p>
+  </div>
+
+  <div class="f">
+    <span id="post-cover-label" class="f-label">Cover image</span>
+    <input type="hidden" name="coverMode" value="<%= coverIsUrl ? 'url' : 'upload' %>" data-cover-mode>
+    <div class="row-actions" role="group" aria-labelledby="post-cover-label">
+      <button type="button" class="btn btn-small <%= coverIsUrl ? 'btn-ghost' : 'btn-red' %>" data-cover-tab="upload" aria-pressed="<%= !coverIsUrl %>">Upload file</button>
+      <button type="button" class="btn btn-small <%= coverIsUrl ? 'btn-red' : 'btn-ghost' %>" data-cover-tab="url" aria-pressed="<%= coverIsUrl %>">Paste URL</button>
+    </div>
+    <div class="post-cover-input" data-cover-upload<%= coverIsUrl ? ' hidden' : '' %>><input id="post-cover" type="file" name="cover" accept="image/jpeg,image/png,image/webp" aria-labelledby="post-cover-label"></div>
+    <div class="post-cover-input row-actions" data-cover-url<%= coverIsUrl ? '' : ' hidden' %>>
+      <input id="post-cover-url" name="coverUrl" inputmode="url" placeholder="https://example.com/cover.jpg" value="<%= coverIsUrl ? post.cover : '' %>" aria-labelledby="post-cover-label">
+      <button type="button" class="btn btn-ghost btn-small" data-cover-preview-btn>Preview</button>
+    </div>
+    <input type="hidden" name="removeCover" value="" data-remove-cover>
+    <div class="post-cover-preview" data-cover-preview<%= post.cover ? '' : ' hidden' %>>
+      <img src="<%= post.cover || '' %>" alt="" width="480" height="270">
+      <button type="button" class="linkbtn" data-clear-cover>Remove cover</button>
+    </div>
+    <p class="f-err" data-cover-err hidden></p>
+  </div>
+
+  <div class="f">
+    <label for="post-published-at">Publish date</label>
+    <input id="post-published-at" type="datetime-local" name="publishedAt" value="<%= publishedLocal %>">
+    <p class="hint">Eastern Time (ET). Shown as the article date on the blog. Pick a future time to schedule the post.</p>
+  </div>
+
+  <div class="f">
+    <label for="post-head-json">Head JSON (optional)</label>
+    <p class="hint">Upload a <code>.json</code> file to add to the blog post page (for example JSON-LD structured data).</p>
+    <input id="post-head-json" type="file" accept=".json,application/json,text/json" data-head-json>
+    <textarea name="headJsonText" hidden data-head-json-text></textarea>
+    <input type="hidden" name="removeHeadJson" value="" data-remove-head-json>
+    <div class="post-json-attached" data-head-json-attached<%= post.head_json ? '' : ' hidden' %>>
+      <p class="hint" data-head-json-name><%= post.head_json ? 'Attached JSON' : '' %></p>
+      <button type="button" class="linkbtn" data-clear-head-json>Remove JSON</button>
+    </div>
+    <p class="f-err" data-head-json-err hidden></p>
+  </div>
+
+  <div class="row-actions post-editor-actions">
+    <button type="submit" class="btn btn-red" name="intent" value="publish"><%= post.status === 'published' ? 'Update' : 'Publish' %></button>
+    <button type="submit" class="btn btn-ghost" name="intent" value="draft">Save draft</button>
+    <% if (post.id && isAdminRole) { %><button type="submit" class="btn btn-danger" formaction="/admin/posts/<%= post.id %>/delete" formenctype="application/x-www-form-urlencoded" formnovalidate data-confirm="Delete this post permanently?">Delete</button><% } %>
+  </div>
 </form>
+<script src="/static/js/admin-posts.js" defer></script>
 <%- include('_bottom') %>
