@@ -11,13 +11,15 @@ const PORT = process.env.PORT || 3000;
 const PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
 const SITE_URL = process.env.SITE_URL
   || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : `http://localhost:${PORT}`);
+// Vercel Blob: newer store connections use BLOB_STORE_ID + automatic OIDC; older ones use a static token.
+const HAS_BLOB = !!(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
 const LOCAL_UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, 'data', 'uploads');
 
 // Settings check: in production, report what's missing instead of crashing on startup.
 const MISSING = PROD ? [
   !process.env.SESSION_SECRET && 'SESSION_SECRET',
   !(process.env.DATABASE_URL || process.env.POSTGRES_URL) && 'DATABASE_URL (connect a Neon Postgres database in the Storage tab)',
-  !process.env.BLOB_READ_WRITE_TOKEN && 'BLOB_READ_WRITE_TOKEN (connect a Blob store in the Storage tab)',
+  !HAS_BLOB && 'Blob store (connect one in the Storage tab, then redeploy)',
 ].filter(Boolean) : [];
 
 const app = express();
@@ -32,7 +34,7 @@ app.get('/healthz', async (req, res) => {
   if (process.env.DATABASE_URL || process.env.POSTGRES_URL || !PROD) {
     try { await ready(); database = 'ok'; } catch (e) { database = `error: ${e.code || e.name || 'unknown'}`; console.error(e); }
   }
-  res.json({ ok: !MISSING.length && database === 'ok', missing: MISSING, database, node: process.version });
+  res.json({ ok: !MISSING.length && database === 'ok', missing: MISSING, database, blobVars: Object.keys(process.env).filter(k => /BLOB/.test(k)).sort(), node: process.version });
 });
 if (MISSING.length) {
   console.error('Missing settings: ' + MISSING.join(', '));
@@ -55,7 +57,18 @@ app.use(cookieSession({
 
 // Static files. On Vercel, public/ is served by the CDN and express.static is skipped.
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', extensions: ['html'] }));
-if (!process.env.BLOB_READ_WRITE_TOKEN) app.use('/uploads', express.static(LOCAL_UPLOAD_DIR, { maxAge: '7d' }));
+if (!HAS_BLOB) app.use('/uploads', express.static(LOCAL_UPLOAD_DIR, { maxAge: '7d' }));
+// Photos in a private Blob store are streamed through the app.
+app.get('/photos/:name', async (req, res, next) => {
+  if (!HAS_BLOB || !/^[a-f0-9]{24}\.(jpg|png|webp)$/.test(req.params.name)) return next();
+  try {
+    const { get } = require('@vercel/blob');
+    const result = await get(`recipes/${req.params.name}`, { access: 'private' });
+    if (!result || result.statusCode !== 200) return next();
+    res.set('Content-Type', result.blob.contentType).set('Cache-Control', 'public, max-age=604800, immutable');
+    require('stream').Readable.fromWeb(result.stream).pipe(res);
+  } catch (e) { next(e); }
+});
 app.get('/game', (req, res) => res.redirect(301, '/game.html'));
 
 // ---------- request helpers ----------
@@ -292,7 +305,7 @@ app.post('/recipes/:slug/rate', requireUser, async (req, res) => {
 });
 
 // ---------- recipe submission with photo ----------
-// Photos go to Vercel Blob when BLOB_READ_WRITE_TOKEN is set, otherwise to a local folder.
+// Photos go to Vercel Blob when a store is connected, otherwise to a local folder.
 // Vercel caps request bodies at 4.5 MB, so photos are limited to 4 MB.
 const IMAGE_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 const upload = multer({
@@ -304,13 +317,27 @@ function looksLikeImage(buf) {
   const hex = buf.subarray(0, 12).toString('hex');
   return hex.startsWith('ffd8ff') || hex.startsWith('89504e47') || (hex.startsWith('52494646') && buf.subarray(8, 12).toString() === 'WEBP');
 }
+let blobAccess = null; // learned on first upload
 async function savePhoto(file) {
   if (!file || !looksLikeImage(file.buffer)) return '';
   const name = crypto.randomBytes(12).toString('hex') + IMAGE_TYPES[file.mimetype];
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
+  if (HAS_BLOB) {
+    // Works with public or private stores: try public first, fall back to private.
     const { put } = require('@vercel/blob');
-    const blob = await put(`recipes/${name}`, file.buffer, { access: 'public', contentType: file.mimetype });
-    return blob.url;
+    const opts = { contentType: file.mimetype, addRandomSuffix: false };
+    if (blobAccess !== 'private') {
+      try {
+        const blob = await put(`recipes/${name}`, file.buffer, { ...opts, access: 'public' });
+        blobAccess = 'public';
+        return blob.url;
+      } catch (e) {
+        if (blobAccess === 'public') throw e;
+        console.warn('Public Blob upload failed, trying private store:', e.name || e.message);
+      }
+    }
+    await put(`recipes/${name}`, file.buffer, { ...opts, access: 'private' });
+    blobAccess = 'private';
+    return `/photos/${name}`;
   }
   fs.mkdirSync(LOCAL_UPLOAD_DIR, { recursive: true });
   fs.writeFileSync(path.join(LOCAL_UPLOAD_DIR, name), file.buffer);
