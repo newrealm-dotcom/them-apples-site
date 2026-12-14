@@ -469,9 +469,9 @@ html.header-scrolled .rf-toc { top: 92px; }
 /* homepage header: photo background on desktop with a blurred, faded wash behind the text (like Bananas) */
 @media (min-width: 1024px) {
   .hero {
-    --hero-bg: url('/static/img/hero-bg.svg');
+    --hero-bg: url('/static/img/hero-bg.webp');
     position: relative; isolation: isolate; overflow: hidden;
-    background: var(--hero-bg) right bottom / cover no-repeat, #F7C873;
+    background: var(--hero-bg) right bottom / cover no-repeat, #5A3A12;
     min-height: clamp(28rem, 38vw, 36rem);
     border-bottom: 3px solid var(--text);
   }
