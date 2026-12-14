@@ -297,3 +297,22 @@ form.admin-inline-form:not(li form) { margin-bottom: 16px; background: var(--sur
 .status { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: .78rem; font-weight: 800; text-transform: capitalize; background: var(--cream-2); color: var(--brown); }
 .status-published { background: #CFE0A0; } .status-pending { background: var(--gold); } .status-draft { background: #E6D6C2; } .status-rejected { background: #ddd; color: #555; }
 button[disabled] { opacity: .45; cursor: not-allowed; }
+
+/* ---------- about page: copy left, sticky image right ---------- */
+.about { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 2.5rem; align-items: start; padding: clamp(1.8rem, 4vw, 3rem) 0 3rem; }
+.about-copy { min-width: 0; }
+.about-copy h1 { margin-bottom: .9rem; }
+.about-copy p { font-size: 1.08rem; font-weight: 600; }
+.about-copy .about-lede { font-size: 1.25rem; font-weight: 700; color: var(--text); }
+.about-copy h2 { margin: 1.8rem 0 .6rem; }
+.about-contact { margin-top: 2.2rem; }
+.about-contact form { max-width: 34rem; }
+.about-image { position: sticky; top: 6rem; width: 100%; }
+.about-image img, .about-image-placeholder { display: block; width: 100%; max-width: 520px; margin-inline: auto; aspect-ratio: 4 / 5; object-fit: cover; border: 3px solid var(--brown); border-radius: var(--radius); box-shadow: var(--shadow); }
+.about-image-placeholder { display: grid; place-content: center; gap: 6px; text-align: center; background: repeating-linear-gradient(45deg, var(--cream-2), var(--cream-2) 14px, var(--surface) 14px, var(--surface) 28px); color: var(--muted); border-style: dashed; }
+.about-image-placeholder span { font: 1.6rem var(--script); color: var(--text); }
+@media (max-width: 960px) {
+  .about { grid-template-columns: 1fr; }
+  .about-image { position: relative; top: auto; order: -1; }
+  .about-image img, .about-image-placeholder { max-width: 360px; }
+}

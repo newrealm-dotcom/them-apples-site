@@ -1,12 +1,16 @@
 <%- include('partials/head') %>
-<section class="wrap narrow section prose">
+<div class="wrap">
+<div class="about">
+<section class="about-copy">
   <h1>About How You Like Them Apples</h1>
-  <p>Let's be honest: the apple has been underrated for way too long. It's always the healthy snack or the teacher's gift, and it only gets its moment in a pie once a year.</p>
+  <p class="lead about-lede">Let's be honest: the apple has been underrated for way too long. It's always the healthy snack or the teacher's gift, and it only gets its moment in a pie once a year.</p>
   <p>We started How You Like Them Apples to change that.</p>
   <p>This is a recipe site with an attitude and a test kitchen. We bake, crisp, candy, and press every recipe until it's right, so yours turns out the first time. You'll find classics done properly, like double-crust pies and caramel-dipped candy apples. You'll also find recipes that take apples well past dessert: savory mains, warm breads, and drinks with real character.</p>
   <p>We're not just here for recipes. Our guides cover which apple to grab for which job, how to keep cut fruit looking fresh, and the cider mills worth a weekend trip. Our reviews are honest, because a mushy Red Delicious has never helped anyone.</p>
   <p>Make a free account to unlock members-only recipes, save your favorites, rate what you've made, and share your own creations with the rest of the orchard.</p>
   <p>So, how do you like them apples? Stick around. You're about to like them a lot more.</p>
+  <p><a class="btn btn-red" href="/recipes/new">Share a recipe</a></p>
+  <section class="about-contact" aria-labelledby="contact">
   <h2 id="contact">Contact us</h2>
   <p>Questions, recipe ideas, partnership requests or a strongly held opinion about Red Delicious? Send it over.</p>
   <form method="post" action="/contact" class="stack">
@@ -17,5 +21,15 @@
     <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
     <button class="btn btn-red">Send message</button>
   </form>
+  </section>
 </section>
+<aside class="about-image" aria-label="About image">
+  <%# IMAGE PLACEHOLDER: replace this div with <img src="/static/img/about.jpg" alt="..."> %>
+  <div class="about-image-placeholder" role="img" aria-label="Image coming soon">
+    <span>Image goes here</span>
+    <small>Portrait, about 4:5</small>
+  </div>
+</aside>
+</div>
+</div>
 <%- include('partials/foot') %>
