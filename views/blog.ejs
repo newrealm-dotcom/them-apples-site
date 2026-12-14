@@ -4,16 +4,12 @@
   <header class="blog-archive-hero">
     <div class="blog-archive-copy">
       <p class="blog-archive-kicker" aria-hidden="true">The archive</p>
-      <h1><%= heading %></h1>
+      <h1<%- filtered ? "" : " class=\"one-line\"" %>><%= heading %></h1>
       <p class="lede"><%= lede %></p>
       <% if (filtered) { %><p class="blog-archive-reset"><a class="btn btn-ghost btn-small" href="/blog">View all posts</a></p><% } %>
     </div>
     <div class="blog-archive-slide">
-      <%# IMAGE PLACEHOLDER: replace this div with <img src="/static/img/blog-hero.webp" alt="" width="920" height="520"> %>
-      <div class="blog-archive-ph" role="img" aria-label="Image coming soon">
-        <span>Image goes here</span>
-        <small>Mascot cut-out, about 920 × 520</small>
-      </div>
+      <img src="/static/img/blog-hero.webp" alt="" width="600" height="600" fetchpriority="high">
     </div>
   </header>
 
