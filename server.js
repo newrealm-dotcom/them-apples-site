@@ -13,17 +13,40 @@ const SITE_URL = process.env.SITE_URL
   || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : `http://localhost:${PORT}`);
 const LOCAL_UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, 'data', 'uploads');
 
+// Settings check: in production, report what's missing instead of crashing on startup.
+const MISSING = PROD ? [
+  !process.env.SESSION_SECRET && 'SESSION_SECRET',
+  !(process.env.DATABASE_URL || process.env.POSTGRES_URL) && 'DATABASE_URL (connect a Neon Postgres database in the Storage tab)',
+  !process.env.BLOB_READ_WRITE_TOKEN && 'BLOB_READ_WRITE_TOKEN (connect a Blob store in the Storage tab)',
+].filter(Boolean) : [];
+
 const app = express();
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.disable('x-powered-by');
 if (PROD) app.set('trust proxy', 1);
 
+// Health check: shows which settings are present (never their values) and whether the database answers.
+app.get('/healthz', async (req, res) => {
+  let database = 'not configured';
+  if (process.env.DATABASE_URL || process.env.POSTGRES_URL || !PROD) {
+    try { await ready(); database = 'ok'; } catch (e) { database = `error: ${e.code || e.name || 'unknown'}`; console.error(e); }
+  }
+  res.json({ ok: !MISSING.length && database === 'ok', missing: MISSING, database, node: process.version });
+});
+if (MISSING.length) {
+  console.error('Missing settings: ' + MISSING.join(', '));
+  app.use((req, res) => res.status(503).type('html').send(`<!doctype html><meta charset="utf-8"><title>Setup needed</title>
+<body style="font-family:system-ui;background:#FEF1DA;color:#441401;max-width:640px;margin:60px auto;padding:0 20px">
+<h1>Almost ripe! 🍎</h1><p>The site needs these settings in Vercel (Project → Settings → Environment Variables), then a redeploy:</p>
+<ul>${MISSING.map(m => `<li><b>${m}</b></li>`).join('')}</ul></body>`));
+}
+
 app.use(express.urlencoded({ extended: false, limit: '200kb' }));
 app.use(express.json({ limit: '50kb' }));
 app.use(cookieSession({
   name: 'apples',
-  secret: process.env.SESSION_SECRET || (PROD ? undefined : 'dev-only-change-me'),
+  secret: process.env.SESSION_SECRET || 'dev-only-change-me', // production without a secret never reaches here (see MISSING)
   sameSite: 'lax',
   httpOnly: true,
   secure: PROD,
@@ -33,7 +56,6 @@ app.use(cookieSession({
 // Static files. On Vercel, public/ is served by the CDN and express.static is skipped.
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', extensions: ['html'] }));
 if (!process.env.BLOB_READ_WRITE_TOKEN) app.use('/uploads', express.static(LOCAL_UPLOAD_DIR, { maxAge: '7d' }));
-app.get('/healthz', (req, res) => res.type('text').send('ok'));
 app.get('/game', (req, res) => res.redirect(301, '/game.html'));
 
 // ---------- request helpers ----------
