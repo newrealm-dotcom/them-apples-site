@@ -213,8 +213,8 @@ input, select, textarea { font: inherit; color: var(--text); background: var(--s
 .rotd-img { border: 2px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); display: block; }
 .rotd h2 a { color: var(--text); text-decoration: none; }
 .intro { max-width: 820px; text-align: center; }
-/* newsletter: Bananas-style centered signup (same in light and dark mode) */
-.newsletter { background: linear-gradient(180deg, #FEF1DA 0%, #FFF9EE 100%); color: #441401; padding: 44px 20px 40px; }
+/* newsletter: Bananas-style centered signup, top of the gold footer */
+.newsletter { color: #441401; padding: 0 0 48px; }
 .newsletter-form { max-width: 600px; margin: 0 auto; text-align: center; }
 .newsletter-pitch { font-family: var(--script); font-weight: 400; font-size: clamp(1.45rem, 3.4vw, 1.95rem); line-height: 1.22; color: #441401; margin: 0 0 26px; }
 .newsletter-row { display: flex; justify-content: center; gap: 14px; max-width: 460px; margin: 0 auto; }

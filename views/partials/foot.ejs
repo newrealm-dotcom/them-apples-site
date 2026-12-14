@@ -1,20 +1,20 @@
 </main>
-<section class="newsletter" id="newsletter">
-  <form method="post" action="/subscribe" class="newsletter-form">
-    <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="<%= path %>">
-    <h2 class="newsletter-pitch" id="newsletter-label">Want to keep in touch with what&rsquo;s cooking and our latest apple musings? Join our newsletter.</h2>
-    <div class="newsletter-row">
-      <label class="sr" for="nl-email">Email</label>
-      <input id="nl-email" class="newsletter-input" type="email" name="email" autocomplete="email" inputmode="email" maxlength="120" placeholder="you@example.com" aria-describedby="newsletter-label" required>
-      <button class="newsletter-btn" type="submit">Subscribe</button>
-    </div>
-    <% if (turnstileSiteKey) { %>
-    <div class="newsletter-turnstile"><div class="cf-turnstile" data-sitekey="<%= turnstileSiteKey %>" data-theme="light" data-action="subscribe"></div></div>
-    <% } %>
-  </form>
-</section>
 <% if (turnstileSiteKey) { %><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script><% } %>
 <footer class="site-footer">
+  <div class="newsletter" id="newsletter">
+    <form method="post" action="/subscribe" class="newsletter-form">
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="<%= path %>">
+      <h2 class="newsletter-pitch" id="newsletter-label">Want to keep in touch with what&rsquo;s cooking and our latest apple musings? Join our newsletter.</h2>
+      <div class="newsletter-row">
+        <label class="sr" for="nl-email">Email</label>
+        <input id="nl-email" class="newsletter-input" type="email" name="email" autocomplete="email" inputmode="email" maxlength="120" placeholder="you@example.com" aria-describedby="newsletter-label" required>
+        <button class="newsletter-btn" type="submit">Subscribe</button>
+      </div>
+      <% if (turnstileSiteKey) { %>
+      <div class="newsletter-turnstile"><div class="cf-turnstile" data-sitekey="<%= turnstileSiteKey %>" data-theme="light" data-action="subscribe"></div></div>
+      <% } %>
+    </form>
+  </div>
   <div class="footer-hero">
     <img src="/static/img/apple-footer.webp" alt="Cartoon apple mascots with an apple loaf, apple muffins, cinnamon sticks and apple blossoms" width="2172" height="724" loading="lazy" decoding="async">
   </div>
