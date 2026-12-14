@@ -26,6 +26,7 @@
         <button class="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">◐</button>
         <a class="btn btn-ghost" href="/recipes/new">+ Add a recipe</a>
         <% if (user) { %>
+          <% if (user.isStaff) { %><a class="btn btn-ghost" href="/admin">Admin</a><% } %>
           <a class="btn btn-red" href="/profile">My Orchard</a>
         <% } else { %>
           <a class="btn btn-red" href="/login?intent=join">Join</a>

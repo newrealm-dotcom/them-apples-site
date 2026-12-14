@@ -1,9 +1,19 @@
 <%- include('partials/head') %>
+<% var edit = typeof edit !== 'undefined' ? edit : null; %>
 <section class="wrap narrow section">
+  <% if (edit) { %>
+    <p class="crumbs"><a href="/admin/recipes">← Admin · Recipes</a> · <a href="/recipes/<%= edit.slug %>">View recipe</a></p>
+    <h1>Edit recipe</h1>
+  <% } else if (user && user.isStaff) { %>
+    <p class="crumbs"><a href="/admin/recipes">← Admin · Recipes</a></p>
+    <h1>New recipe</h1>
+    <p class="lead">As an editor, your recipe publishes right away. You can make it members-only from the admin afterwards.</p>
+  <% } else { %>
   <h1>Share a recipe</h1>
   <p class="lead">Got a family favorite? Send it in. Our editors give every submission a quick test read before it goes live.</p>
+  <% } %>
   <% if (error) { %><div class="notice notice-err" role="alert"><%= error %></div><% } %>
-  <form method="post" action="/recipes/new" enctype="multipart/form-data" class="stack">
+  <form method="post" action="<%= edit ? '/admin/recipes/' + edit.id : '/recipes/new' %>" enctype="multipart/form-data" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <label>Recipe name<input name="title" required maxlength="120" value="<%= form.title || '' %>"></label>
     <label>Short description<textarea name="description" rows="2" maxlength="400"><%= form.description || '' %></textarea></label>
@@ -24,8 +34,22 @@
       <textarea name="steps" rows="8" required placeholder="Heat the oven to 350°F.&#10;Toss the apples with sugar and cinnamon."><%= form.steps || '' %></textarea></label>
     <label>Cook’s notes (optional)<textarea name="notes" rows="2" maxlength="1000"><%= form.notes || '' %></textarea></label>
     <label>Tags <small>Comma separated, like “pie, vegan, holiday”.</small><input name="tags" value="<%= form.tags || '' %>"></label>
-    <label>Photo (optional, JPG, PNG or WebP, up to 5 MB)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
-    <button class="btn btn-red">Submit recipe</button>
+    <label>Photo (optional, JPG, PNG or WebP, up to 4 MB)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+    <% if (edit) { %>
+      <% if (edit.image) { %><div class="admin-thumb-row"><img src="<%= edit.image %>" alt="" class="admin-thumb-lg"><label class="check"><input type="checkbox" name="removePhoto"> Remove photo</label></div><% } %>
+      <fieldset class="admin-fieldset"><legend>Editor settings</legend>
+        <div class="row">
+          <label>Status<select name="status"><% statuses.forEach(function(st){ %><option value="<%= st %>" <%= (form.status || edit.status) === st ? 'selected' : '' %>><%= st %></option><% }) %></select></label>
+          <label>URL slug<input name="slug" value="<%= form.slug || edit.slug %>" maxlength="80"></label>
+        </div>
+        <label class="check"><input type="checkbox" name="premium" <%= (form.premium == 1 || form.premium === 'on') ? 'checked' : '' %>> Members-only (premium)</label>
+        <label>Adapted from <small>Optional credit</small><input name="adapted_from" maxlength="120" value="<%= form.adapted_from || '' %>"></label>
+        <div><b>Also show in</b> <small class="muted">Extra categories</small>
+          <div class="admin-checks"><% var extras = Array.isArray(form.extra_categories) ? form.extra_categories : String(form.extra_categories || '').split(','); categories.forEach(function(c){ %>
+            <label class="check"><input type="checkbox" name="extra_categories" value="<%= c.slug %>" <%= extras.indexOf(c.slug) > -1 ? 'checked' : '' %>> <%= c.name %></label><% }) %></div></div>
+      </fieldset>
+    <% } %>
+    <button class="btn btn-red"><%= edit ? 'Save recipe' : (user && user.isStaff ? 'Publish recipe' : 'Submit recipe') %></button>
   </form>
 </section>
 <%- include('partials/foot') %>

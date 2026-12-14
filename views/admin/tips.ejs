@@ -1,0 +1,19 @@
+<%- include('_top') %>
+<div class="admin-sec-head"><div><h2>Ratings &amp; tips</h2><p class="muted">What members say after they make a recipe. Remove a tip that breaks the rules, or the whole rating.</p></div></div>
+<% if (!tips.length) { %><div class="empty">No ratings yet.</div><% } %>
+<ul class="admin-list">
+  <% tips.forEach(function(t){ %>
+    <li class="admin-review">
+      <div class="admin-list-main">
+        <span><b>@<%= t.username %></b> <span aria-label="<%= t.stars %> out of 5"><%= '🍎'.repeat(t.stars) %></span> on <a href="/recipes/<%= t.slug %>#made-it"><%= t.title %></a> <span class="muted small">· <%= fmtDate(t.created_at) %></span></span>
+        <% if (t.tip) { %><p><%= t.tip %></p><% } %>
+      </div>
+      <form method="post" action="/admin/tips/delete" class="admin-row-actions"><input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="user_id" value="<%= t.user_id %>"><input type="hidden" name="recipe_id" value="<%= t.recipe_id %>">
+        <% if (t.tip) { %><button class="btn btn-ghost" name="only" value="tip">Remove tip</button><% } %>
+        <button class="btn btn-ghost" name="only" value="all" data-confirm="Delete this rating?">Delete rating</button>
+      </form>
+    </li>
+  <% }) %>
+</ul>
+<%- include('_bottom') %>

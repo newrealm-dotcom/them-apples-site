@@ -1,0 +1,23 @@
+<%- include('_top') %>
+<div class="admin-sec-head"><div><h2>Our Faves</h2><p class="muted">Hand-picked tools, pantry staples and links that appear on <a href="/our-faves">/our-faves</a>.</p></div><a class="btn btn-red" href="/admin/our-faves/new">New fave</a></div>
+<% if (!faves.length) { %><div class="empty">No faves yet. <a href="/admin/our-faves/new">Add the first one</a>.</div><% } else { %>
+<form method="post" action="/admin/our-faves/bulk" class="admin-bulk">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="admin-bulk-bar">
+    <label class="check"><input type="checkbox" data-select-all> Select all</label>
+    <select name="action" aria-label="Bulk action" required><option value="">Choose an action…</option><option value="status:published">Publish</option><option value="status:draft">Hide (draft)</option><% if (isAdminRole) { %><option value="delete">Delete</option><% } %></select>
+    <button class="btn btn-red">Apply</button><span class="muted" data-selected-count></span>
+  </div>
+  <ul class="admin-list">
+    <% faves.forEach(function(f){ var k = kinds.find(function(x){ return x[0] === f.kind; }); %>
+      <li>
+        <input type="checkbox" name="ids" value="<%= f.id %>" aria-label="Select <%= f.title %>">
+        <div class="admin-list-main"><a href="/admin/our-faves/<%= f.id %>/edit"><b><%= f.title %></b></a>
+          <span class="muted small"><span class="status status-<%= f.status %>"><%= f.status %></span> · <%= k ? k[1] : f.kind %> · sort <%= f.sort %><% if (f.url) { %> · links out<% } %></span></div>
+        <span class="admin-row-actions"><a class="btn btn-ghost" href="/admin/our-faves/<%= f.id %>/edit">Edit</a></span>
+      </li>
+    <% }) %>
+  </ul>
+</form>
+<% } %>
+<%- include('_bottom') %>

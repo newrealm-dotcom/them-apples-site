@@ -1,7 +1,10 @@
 <%- include('partials/head') %>
 <article class="wrap narrow section prose">
   <nav class="crumbs"><a href="/blog">Blog</a></nav>
+  <% if (post.status !== 'published') { %><div class="notice">This post is a <b>draft</b>. Only editors can see it.</div><% } %>
+  <% if (post.cover) { %><img src="<%= post.cover %>" alt="" style="width:100%;border-radius:18px;border:2px solid var(--brown);margin-bottom:16px"><% } %>
   <h1><%= post.title %></h1>
+  <% if (user && user.isStaff) { %><p><a href="/admin/posts/<%= post.id %>/edit">Edit post</a></p><% } %>
   <p class="muted"><%= fmtDate(post.created_at) %></p>
   <% post.body.split(/\n\s*\n/).forEach(function(block){ block = block.trim(); %>
     <% if (block.startsWith('## ')) { var lines = block.split('\n'); %><h2><%= lines[0].slice(3) %></h2><% if (lines.length > 1) { %><p><%= lines.slice(1).join(' ') %></p><% } %>

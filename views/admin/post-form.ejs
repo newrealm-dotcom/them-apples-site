@@ -1,0 +1,19 @@
+<%- include('_top') %>
+<div class="admin-sec-head"><div><h2><%= post.id ? 'Edit post' : 'New blog post' %></h2><p class="muted">Separate paragraphs with a blank line. Start a line with “## ” for a heading.</p></div>
+  <% if (post.id) { %><a class="btn btn-ghost" href="/blog/<%= post.slug %>"><%= post.status === 'published' ? 'View post' : 'Preview' %></a><% } %></div>
+<% if (error) { %><div class="notice notice-err" role="alert"><%= error %></div><% } %>
+<form method="post" action="<%= post.id ? '/admin/posts/' + post.id : '/admin/posts' %>" enctype="multipart/form-data" class="stack admin-form">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <label>Title<input name="title" required maxlength="160" value="<%= post.title || '' %>"></label>
+  <% if (post.id) { %><label>URL slug <small>/blog/<%= post.slug %></small><input name="slug" value="<%= post.slug %>" maxlength="80"></label><% } %>
+  <label>Excerpt <small>Shows on cards and in the RSS feed.</small><textarea name="excerpt" rows="2" maxlength="400"><%= post.excerpt || '' %></textarea></label>
+  <label>Body<textarea name="body" rows="16" required><%= post.body || '' %></textarea></label>
+  <div class="row">
+    <label>Category<select name="category"><option value="">None</option><% blogCategories.forEach(function(c){ %><option value="<%= c.slug %>" <%= post.category === c.slug ? 'selected' : '' %>><%= c.name %></option><% }) %></select></label>
+    <label>Status<select name="status"><option value="draft" <%= post.status !== 'published' ? 'selected' : '' %>>Draft</option><option value="published" <%= post.status === 'published' ? 'selected' : '' %>>Published</option></select></label>
+  </div>
+  <label>Cover image <small>Optional. JPG, PNG or WebP up to 4 MB.</small><input type="file" name="cover" accept="image/jpeg,image/png,image/webp"></label>
+  <% if (post.cover) { %><div class="admin-thumb-row"><img src="<%= post.cover %>" alt="" class="admin-thumb-lg"><label class="check"><input type="checkbox" name="removeCover"> Remove cover</label></div><% } %>
+  <button class="btn btn-red"><%= post.id ? 'Save post' : 'Create post' %></button>
+</form>
+<%- include('_bottom') %>

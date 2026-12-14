@@ -1,0 +1,40 @@
+<%- include('_top') %>
+<div class="admin-sec-head"><div><h2>Recipes</h2>
+  <p class="muted">Every status. Edit any recipe, or select several to change status, make members-only or free, clone<%= isAdminRole ? ', or delete' : '' %>.</p>
+  <p class="muted">Published: <b><%= split.free %></b> free · <b><%= split.premium %></b> members-only.</p></div>
+  <a class="btn btn-red" href="/recipes/new">New recipe</a></div>
+<form class="admin-filter" method="get" action="/admin/recipes">
+  <input type="search" name="q" value="<%= q %>" placeholder="Search titles" aria-label="Search titles">
+  <select name="status" aria-label="Status"><option value="">All statuses</option><% ['published','draft','pending','rejected'].forEach(function(st){ %><option value="<%= st %>" <%= status === st ? 'selected' : '' %>><%= st %></option><% }) %></select>
+  <button class="btn btn-ghost">Filter</button>
+</form>
+<% if (!recipes.length) { %><div class="empty">No recipes match. <a href="/recipes/new">Add one</a>.</div><% } else { %>
+<form method="post" action="/admin/recipes/bulk" class="admin-bulk">
+  <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="<%= adminPath %>">
+  <div class="admin-bulk-bar">
+    <label class="check"><input type="checkbox" data-select-all> Select all</label>
+    <select name="action" aria-label="Bulk action" required>
+      <option value="">Choose an action…</option>
+      <optgroup label="Set status"><option value="status:published">Published</option><option value="status:draft">Draft</option><option value="status:pending">Pending</option><option value="status:rejected">Rejected</option></optgroup>
+      <option value="premium">Make members-only</option><option value="free">Make free</option><option value="clone">Clone as draft</option>
+      <% if (isAdminRole) { %><option value="delete">Delete</option><% } %>
+    </select>
+    <button class="btn btn-red">Apply</button><span class="muted" data-selected-count></span>
+  </div>
+  <ul class="admin-list">
+    <% recipes.forEach(function(r){ %>
+      <li>
+        <input type="checkbox" name="ids" value="<%= r.id %>" aria-label="Select <%= r.title %>">
+        <span class="admin-list-img"><%- include('../partials/art', { r: r }) %></span>
+        <div class="admin-list-main">
+          <a href="/admin/recipes/<%= r.id %>/edit"><b><%= r.title %></b></a>
+          <span class="muted small"><span class="status status-<%= r.status %>"><%= r.status %></span><% if (r.premium) { %> · 🔒 members<% } %> · <%= r.categoryName %> · by <%= r.author || 'unknown' %> · updated <%= fmtDate(r.updated_at) %></span>
+        </div>
+        <span class="admin-row-actions"><a class="btn btn-ghost" href="/admin/recipes/<%= r.id %>/edit">Edit</a><a class="btn btn-ghost" href="/recipes/<%= r.slug %>">View</a></span>
+      </li>
+    <% }) %>
+  </ul>
+</form>
+<%- include('_pager', { base: '/admin/recipes', extra: { q: q, status: status } }) %>
+<% } %>
+<%- include('_bottom') %>

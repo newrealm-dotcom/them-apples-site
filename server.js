@@ -5,7 +5,7 @@ const express = require('express');
 const cookieSession = require('cookie-session');
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
-const { ready, all, get, run, CATEGORIES, CATEGORY_NAME, hydrateRecipe, searchRecipes, allTags } = require('./db');
+const { ready, all, get, run, loadCategories, CATEGORIES, CATEGORY_NAME, BLOG_CATEGORIES, hydrateRecipe, searchRecipes, allTags } = require('./db');
 
 const PORT = process.env.PORT || 3000;
 const PROD = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
@@ -74,16 +74,19 @@ app.get('/game', (req, res) => res.redirect(301, '/game.html'));
 // ---------- request helpers ----------
 app.use(async (req, res, next) => {
   await ready();
+  await loadCategories();
   if (!req.session.csrf) req.session.csrf = crypto.randomBytes(16).toString('hex');
   const user = req.session.userId
-    ? await get('SELECT id, email, username, is_admin, bio, created_at FROM users WHERE id = ?', req.session.userId)
+    ? await get('SELECT id, email, username, is_admin, role, bio, created_at FROM users WHERE id = ?', req.session.userId)
     : null;
   if (req.session.userId && !user) req.session.userId = null;
   req.user = user || null;
+  if (req.user) req.user.isStaff = req.user.role === 'admin' || req.user.role === 'editor';
   res.locals.user = req.user;
   res.locals.csrf = req.session.csrf;
   res.locals.path = req.path;
   res.locals.categories = CATEGORIES;
+  res.locals.blogCategories = BLOG_CATEGORIES;
   res.locals.flash = req.session.flash || null;
   req.session.flash = null;
   res.locals.fmtTime = fmtTime;
@@ -108,11 +111,6 @@ function flash(req, type, text) { req.session.flash = { type, text }; }
 function requireUser(req, res, next) {
   if (req.user) return next();
   res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
-}
-function requireAdmin(req, res, next) {
-  if (req.user && req.user.is_admin) return next();
-  if (!req.user && req.method === 'GET') return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
-  res.status(404).render('error', { title: 'Not found', message: 'That page fell off the tree.' });
 }
 function safeNext(n, fallback = '/profile') { return typeof n === 'string' && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\') ? n : fallback; }
 function fmtTime(min) {
@@ -153,8 +151,10 @@ const notFound = res => res.status(404).render('error', { title: 'Not found', me
 // ---------- pages ----------
 app.get('/', async (req, res) => {
   const fresh = (await searchRecipes({ limit: 6 })).recipes;
-  const posts = await all('SELECT * FROM posts ORDER BY created_at DESC LIMIT 3');
-  res.render('home', { title: null, fresh, posts, rotd: await recipeOfTheDay() });
+  const posts = await all("SELECT * FROM posts WHERE status = 'published' ORDER BY created_at DESC LIMIT 3");
+  const promoRow = await get("SELECT value FROM settings WHERE key = 'promo'");
+  const promo = promoRow ? JSON.parse(promoRow.value) : null;
+  res.render('home', { title: null, fresh, posts, promo: promo && promo.enabled ? promo : null, rotd: await recipeOfTheDay() });
 });
 
 app.get('/recipes', async (req, res) => {
@@ -181,7 +181,7 @@ app.get('/recipes/:slug', async (req, res) => {
   const raw = await get('SELECT r.*, u.username AS author FROM recipes r LEFT JOIN users u ON u.id = r.author_id WHERE r.slug = ?', req.params.slug);
   if (!raw) return notFound(res);
   const isOwner = req.user && raw.author_id === req.user.id;
-  if (raw.status !== 'published' && !isOwner && !(req.user && req.user.is_admin)) return notFound(res);
+  if (raw.status !== 'published' && !isOwner && !(req.user && req.user.isStaff)) return notFound(res);
   const recipe = hydrateRecipe(raw);
   const locked = !!recipe.premium && !req.user;
   const ratings = await all(`SELECT ra.*, u.username FROM ratings ra JOIN users u ON u.id = ra.user_id
@@ -195,17 +195,21 @@ app.get('/recipes/:slug', async (req, res) => {
 });
 
 app.get('/blog', async (req, res) => {
-  res.render('blog', { title: 'Blog', posts: await all('SELECT * FROM posts ORDER BY created_at DESC') });
+  const category = BLOG_CATEGORIES.some(c => c.slug === req.query.category) ? req.query.category : '';
+  const posts = category
+    ? await all("SELECT * FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC", category)
+    : await all("SELECT * FROM posts WHERE status = 'published' ORDER BY created_at DESC");
+  res.render('blog', { title: 'Blog', posts, category });
 });
 app.get('/blog/:slug', async (req, res) => {
   const post = await get('SELECT * FROM posts WHERE slug = ?', req.params.slug);
-  if (!post) return notFound(res);
-  const more = await all('SELECT * FROM posts WHERE id != ? ORDER BY created_at DESC LIMIT 2', post.id);
+  if (!post || (post.status !== 'published' && !(req.user && req.user.isStaff))) return notFound(res);
+  const more = await all("SELECT * FROM posts WHERE id != ? AND status = 'published' ORDER BY created_at DESC LIMIT 2", post.id);
   res.render('post', { title: post.title, description: post.excerpt, post, more });
 });
 
 app.get('/our-faves', async (req, res) => {
-  const faves = await all('SELECT * FROM faves ORDER BY kind, id');
+  const faves = await all("SELECT * FROM faves WHERE status = 'published' ORDER BY kind, sort, id");
   const top = (await searchRecipes({ sort: 'top', limit: 3 })).recipes;
   res.render('faves', { title: 'Our Faves', faves, top });
 });
@@ -248,7 +252,7 @@ app.post('/join', async (req, res) => {
   else if (await get('SELECT 1 FROM users WHERE lower(username) = lower(?)', username)) error = 'That username is taken.';
   if (error) return res.status(400).render('login', { title: 'Join the orchard', intent: 'join', next, error, form: { email, username } });
   const row = await get('INSERT INTO users (email, username, password_hash) VALUES (?, ?, ?) RETURNING id', email, username, bcrypt.hashSync(password, 10));
-  if (req.body.newsletter) await run('INSERT INTO subscribers (email) VALUES (?) ON CONFLICT DO NOTHING', email);
+  if (req.body.newsletter) await run("INSERT INTO subscribers (email, source) VALUES (?, 'join') ON CONFLICT DO NOTHING", email);
   req.session.userId = row.id;
   flash(req, 'ok', `Welcome to the orchard, ${username}! Every recipe is unlocked now.`);
   res.redirect(next);
@@ -273,7 +277,7 @@ app.get('/profile', requireUser, async (req, res) => {
 
 app.post('/profile', requireUser, async (req, res) => {
   await run('UPDATE users SET bio = ? WHERE id = ?', String(req.body.bio || '').slice(0, 280), req.user.id);
-  if (req.body.newsletter) await run('INSERT INTO subscribers (email) VALUES (lower(?)) ON CONFLICT DO NOTHING', req.user.email);
+  if (req.body.newsletter) await run("INSERT INTO subscribers (email, source) VALUES (lower(?), 'profile') ON CONFLICT DO NOTHING", req.user.email);
   else await run('DELETE FROM subscribers WHERE email = lower(?)', req.user.email);
   flash(req, 'ok', 'Profile saved.');
   res.redirect('/profile');
@@ -394,7 +398,7 @@ app.post('/recipes/new', requireUser, (req, res, next) => {
       if (!steps.length) return fail('Add at least one step.');
       const tags = String(b.tags || '').split(',').map(t => t.trim().toLowerCase().slice(0, 30)).filter(Boolean).slice(0, 10).join(', ');
       const int = (v, d, max) => Math.min(max, Math.max(0, parseInt(v, 10) || d));
-      const status = req.user.is_admin ? 'published' : 'pending';
+      const status = req.user.isStaff ? 'published' : 'pending';
       const slug = await uniqueSlug(slugify(title));
       const image = await savePhoto(req.file);
       await run(`INSERT INTO recipes (slug, title, description, category, tags, best_apple, difficulty, serves, prep_min, cook_min,
@@ -413,7 +417,7 @@ app.post('/subscribe', async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   if (!EMAIL_RE.test(email)) flash(req, 'err', 'That email doesn’t look right.');
   else {
-    await run('INSERT INTO subscribers (email) VALUES (?) ON CONFLICT DO NOTHING', email);
+    await run('INSERT INTO subscribers (email, source) VALUES (?, ?) ON CONFLICT DO NOTHING', email, 'footer');
     flash(req, 'ok', 'You’re on the list. Fresh picks are headed your way.');
   }
   res.redirect(safeNext(req.body.back, '/') + '#newsletter');
@@ -448,40 +452,14 @@ app.post('/api/scores', async (req, res) => {
 app.get('/api/session', (req, res) => res.json({ csrf: req.session.csrf, user: req.user ? req.user.username : null }));
 
 // ---------- admin ----------
-app.get('/admin', requireAdmin, async (req, res) => {
-  const pending = (await all(`SELECT r.*, u.username AS author FROM recipes r LEFT JOIN users u ON u.id = r.author_id
-    WHERE r.status = 'pending' ORDER BY r.created_at`)).map(hydrateRecipe);
-  const messages = await all('SELECT * FROM messages ORDER BY created_at DESC LIMIT 50');
-  const count = async sql => (await get(sql)).n;
-  const stats = {
-    users: await count('SELECT COUNT(*)::int AS n FROM users'),
-    recipes: await count("SELECT COUNT(*)::int AS n FROM recipes WHERE status = 'published'"),
-    subscribers: await count('SELECT COUNT(*)::int AS n FROM subscribers'),
-    ratings: await count('SELECT COUNT(*)::int AS n FROM ratings'),
-  };
-  res.render('admin', { title: 'Admin', pending, messages, stats });
-});
-app.post('/admin/recipes/:id', requireAdmin, async (req, res) => {
-  const id = parseInt(req.params.id, 10) || 0;
-  const action = req.body.action;
-  if (action === 'approve') await run("UPDATE recipes SET status = 'published', created_at = now() WHERE id = ?", id);
-  else if (action === 'reject') await run("UPDATE recipes SET status = 'rejected' WHERE id = ?", id);
-  else if (action === 'premium') await run('UPDATE recipes SET premium = 1 - premium WHERE id = ?', id);
-  flash(req, 'ok', 'Updated.');
-  res.redirect('/admin');
-});
-app.get('/admin/subscribers.csv', requireAdmin, async (req, res) => {
-  const rows = await all('SELECT email, created_at FROM subscribers ORDER BY created_at');
-  res.type('text/csv').attachment('subscribers.csv')
-    .send('email,subscribed_at\n' + rows.map(r => `${r.email},${new Date(r.created_at).toISOString()}`).join('\n'));
-});
+require('./admin')(app, { flash, slugify, uniqueSlug, savePhoto, parseGroups, notFound, upload, csrfOk, fmtQty });
 
 // ---------- RSS ----------
 app.get('/feed.xml', async (req, res) => {
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const recipes = (await all("SELECT slug, title, description, created_at FROM recipes WHERE status = 'published' ORDER BY created_at DESC LIMIT 20"))
     .map(r => ({ ...r, link: `${SITE_URL}/recipes/${r.slug}` }));
-  const posts = (await all('SELECT slug, title, excerpt AS description, created_at FROM posts ORDER BY created_at DESC LIMIT 20'))
+  const posts = (await all("SELECT slug, title, excerpt AS description, created_at FROM posts WHERE status = 'published' ORDER BY created_at DESC LIMIT 20"))
     .map(p => ({ ...p, link: `${SITE_URL}/blog/${p.slug}` }));
   const items = [...recipes, ...posts].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 30);
   res.type('application/rss+xml').send(`<?xml version="1.0" encoding="UTF-8"?>

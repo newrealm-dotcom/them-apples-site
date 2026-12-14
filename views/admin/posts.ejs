@@ -1,0 +1,25 @@
+<%- include('_top') %>
+<div class="admin-sec-head"><div><h2>Blog posts</h2><p class="muted">Write stories, guides and tips. Published posts appear on the blog; drafts stay here. Our Faves are managed separately.</p></div><a class="btn btn-red" href="/admin/posts/new">New post</a></div>
+<% if (!posts.length) { %><div class="empty">No posts yet. <a href="/admin/posts/new">Write the first one</a>.</div><% } else { %>
+<form method="post" action="/admin/posts/bulk" class="admin-bulk">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="admin-bulk-bar">
+    <label class="check"><input type="checkbox" data-select-all> Select all</label>
+    <select name="action" aria-label="Bulk action" required><option value="">Choose an action…</option><option value="status:published">Publish</option><option value="status:draft">Move to drafts</option><option value="clone">Clone as draft</option><% if (isAdminRole) { %><option value="delete">Delete</option><% } %></select>
+    <button class="btn btn-red">Apply</button><span class="muted" data-selected-count></span>
+  </div>
+  <ul class="admin-list">
+    <% posts.forEach(function(p){ var cat = blogCategories.find(function(c){ return c.slug === p.category; }); %>
+      <li>
+        <input type="checkbox" name="ids" value="<%= p.id %>" aria-label="Select <%= p.title %>">
+        <% if (p.cover) { %><img class="admin-list-img" src="<%= p.cover %>" alt=""><% } else { %><span class="admin-list-img admin-ph" aria-hidden="true">📝</span><% } %>
+        <div class="admin-list-main"><a href="/admin/posts/<%= p.id %>/edit"><b><%= p.title %></b></a>
+          <span class="muted small"><span class="status status-<%= p.status %>"><%= p.status %></span><% if (cat) { %> · <%= cat.name %><% } %> · <%= p.status === 'published' ? 'published ' + fmtDate(p.created_at) : 'updated ' + fmtDate(p.updated_at) %></span></div>
+        <span class="admin-row-actions"><a class="btn btn-ghost" href="/admin/posts/<%= p.id %>/edit">Edit</a><% if (p.status === 'published') { %><a class="btn btn-ghost" href="/blog/<%= p.slug %>">View</a><% } %></span>
+      </li>
+    <% }) %>
+  </ul>
+</form>
+<%- include('_pager', { base: '/admin/posts', extra: {} }) %>
+<% } %>
+<%- include('_bottom') %>

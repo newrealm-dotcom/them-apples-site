@@ -107,6 +107,35 @@ CREATE TABLE IF NOT EXISTS messages (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS categories (
+  slug TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  sort INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS blog_categories (
+  slug TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  sort INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'member';
+UPDATE users SET role = 'admin' WHERE is_admin = 1 AND role = 'member';
+ALTER TABLE recipes ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'published';
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT '';
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS cover TEXT NOT NULL DEFAULT '';
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE faves ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'published';
+ALTER TABLE faves ADD COLUMN IF NOT EXISTS sort INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT '';
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ;
+
 CREATE TABLE IF NOT EXISTS scores (
   id SERIAL PRIMARY KEY,
   user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
@@ -125,12 +154,12 @@ async function ensureAdmin() {
   const [admin] = await q("SELECT id, password_hash FROM users WHERE lower(username) = 'orchardkeeper'");
   if (!admin) {
     const email = (process.env.ADMIN_EMAIL || 'admin@example.com').toLowerCase();
-    const [row] = await q(`INSERT INTO users (email, username, password_hash, is_admin, bio) VALUES (?, 'OrchardKeeper', ?, 1, ?)
+    const [row] = await q(`INSERT INTO users (email, username, password_hash, is_admin, role, bio) VALUES (?, 'OrchardKeeper', ?, 1, 'admin', ?)
       ON CONFLICT DO NOTHING RETURNING id`, [email, bcrypt.hashSync(pw, 10), 'Head picker. Professional apple pusher.']);
     if (row) await q('UPDATE recipes SET author_id = ? WHERE author_id IS NULL AND status = ?', [row.id, 'published']);
     else console.error('Could not create admin: ADMIN_EMAIL is already used by another account.');
   } else if (!bcrypt.compareSync(pw, admin.password_hash)) {
-    await q('UPDATE users SET password_hash = ?, is_admin = 1 WHERE id = ?', [bcrypt.hashSync(pw, 10), admin.id]);
+    await q("UPDATE users SET password_hash = ?, is_admin = 1, role = 'admin' WHERE id = ?", [bcrypt.hashSync(pw, 10), admin.id]);
   }
 }
 
@@ -143,8 +172,18 @@ function ready() {
     readyPromise = (async () => {
       await getDriver().exec(SCHEMA);
       const { rows } = await getDriver().query('SELECT COUNT(*)::int AS n FROM recipes');
+      const cats = await getDriver().query('SELECT COUNT(*)::int AS n FROM categories');
+      if (cats.rows[0].n === 0) {
+        for (const [i, c] of DEFAULT_CATEGORIES.entries()) {
+          await getDriver().query('INSERT INTO categories (slug, name, sort) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [c.slug, c.name, i]);
+        }
+        for (const [i, c] of DEFAULT_BLOG_CATEGORIES.entries()) {
+          await getDriver().query('INSERT INTO blog_categories (slug, name, sort) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [c.slug, c.name, i]);
+        }
+      }
       if (rows[0].n === 0) await require('./seed').seed();
       await ensureAdmin();
+      await loadCategories(true);
     })().catch(err => { readyPromise = null; throw err; });
   }
   return readyPromise;
@@ -154,7 +193,7 @@ async function all(sql, ...params) { return (await getDriver().query(toPg(sql), 
 async function get(sql, ...params) { return (await all(sql, ...params))[0]; }
 async function run(sql, ...params) { return all(sql, ...params); }
 
-const CATEGORIES = [
+const DEFAULT_CATEGORIES = [
   { slug: 'breakfast', name: 'Breakfast' },
   { slug: 'pies-tarts', name: 'Pies & tarts' },
   { slug: 'breads-cakes', name: 'Breads, cakes & bakes' },
@@ -169,7 +208,26 @@ const CATEGORIES = [
   { slug: 'no-bake', name: 'No bake' },
   { slug: 'preserving', name: 'Preserving & canning' },
 ];
+const DEFAULT_BLOG_CATEGORIES = [
+  { slug: 'varieties', name: 'Variety guides' },
+  { slug: 'kitchen-tests', name: 'Kitchen tests' },
+  { slug: 'orchard-trips', name: 'Orchard trips' },
+];
+// Live lists, refreshed from the database (mutated in place so references stay valid).
+const CATEGORIES = DEFAULT_CATEGORIES.slice();
 const CATEGORY_NAME = Object.fromEntries(CATEGORIES.map(c => [c.slug, c.name]));
+const BLOG_CATEGORIES = DEFAULT_BLOG_CATEGORIES.slice();
+let catsLoadedAt = 0;
+async function loadCategories(force = false) {
+  if (!force && Date.now() - catsLoadedAt < 30000) return;
+  const cats = (await getDriver().query('SELECT slug, name FROM categories ORDER BY sort, name')).rows;
+  const blog = (await getDriver().query('SELECT slug, name FROM blog_categories ORDER BY sort, name')).rows;
+  CATEGORIES.splice(0, CATEGORIES.length, ...cats);
+  for (const k of Object.keys(CATEGORY_NAME)) delete CATEGORY_NAME[k];
+  cats.forEach(c => { CATEGORY_NAME[c.slug] = c.name; });
+  BLOG_CATEGORIES.splice(0, BLOG_CATEGORIES.length, ...blog);
+  catsLoadedAt = Date.now();
+}
 const DIFFICULTY = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
 
 function splitList(s) {
@@ -235,4 +293,4 @@ async function allTags() {
   return [...set].sort();
 }
 
-module.exports = { ready, all, get, run, CATEGORIES, CATEGORY_NAME, DIFFICULTY, hydrateRecipe, searchRecipes, allTags, splitList };
+module.exports = { ready, all, get, run, loadCategories, CATEGORIES, CATEGORY_NAME, BLOG_CATEGORIES, DIFFICULTY, hydrateRecipe, searchRecipes, allTags, splitList };

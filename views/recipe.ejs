@@ -23,6 +23,7 @@
             <button class="btn btn-ghost fav-btn" aria-pressed="<%= isFav %>"><%= isFav ? '♥ Saved' : '♡ Save' %></button></form>
         <% } else { %><a class="btn btn-ghost" href="/login?next=/recipes/<%= recipe.slug %>">♡ Save</a><% } %>
         <button class="btn btn-ghost share-btn" type="button">Share</button>
+        <% if (user && user.isStaff) { %><a class="btn btn-ghost" href="/admin/recipes/<%= recipe.id %>/edit">Edit</a><% } %>
       </div>
       <div class="tags"><% recipe.tagList.forEach(function(t){ %><a href="/recipes?tag=<%= encodeURIComponent(t) %>">#<%= t %></a><% }) %></div>
     </div>

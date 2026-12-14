@@ -2,6 +2,11 @@
 <section class="wrap section">
   <h1>Apples in the wild</h1>
   <p class="lead">Variety guides, orchard trips, kitchen experiments and the occasional rant about mealy apples.</p>
+  <% if (blogCategories.length) { %><div class="chips" style="margin-bottom:24px">
+    <a class="chip <%= !category ? 'chip-cat' : '' %>" href="/blog">All</a>
+    <% blogCategories.forEach(function(c){ %><a class="chip <%= category === c.slug ? 'chip-cat' : '' %>" href="/blog?category=<%= c.slug %>"><%= c.name %></a><% }) %>
+  </div><% } %>
+  <% if (!posts.length) { %><p class="empty">No posts here yet.</p><% } %>
   <div class="post-list"><% posts.forEach(function(p){ %>
     <article class="post-card"><p class="muted"><%= fmtDate(p.created_at) %></p><h2><a href="/blog/<%= p.slug %>"><%= p.title %></a></h2><p><%= p.excerpt %></p><a href="/blog/<%= p.slug %>">Read more →</a></article>
   <% }) %></div>

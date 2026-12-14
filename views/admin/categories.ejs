@@ -1,0 +1,23 @@
+<%- include('_top') %>
+<div class="admin-sec-head"><div><h2><%= section %></h2><p class="muted"><%= kind === 'recipe' ? 'These are the chips on the homepage and the filters on the recipes page. Lower sort numbers show first.' : 'Group blog posts. Readers can filter the blog by these.' %></p></div></div>
+<form method="post" action="<%= base %>" class="admin-inline-form">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <label>Name<input name="name" required maxlength="60" placeholder="<%= kind === 'recipe' ? 'e.g. Salads' : 'e.g. Recipes roundups' %>"></label>
+  <label>Sort order<input type="number" name="sort" value="<%= cats.length %>"></label>
+  <button class="btn btn-red">Add category</button>
+</form>
+<ul class="admin-list">
+  <% cats.forEach(function(c){ %>
+    <li>
+      <form method="post" action="<%= base %>/<%= c.slug %>" class="admin-inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label class="sr" for="n-<%= c.slug %>">Name</label><input id="n-<%= c.slug %>" name="name" value="<%= c.name %>" maxlength="60">
+        <label class="sr" for="s-<%= c.slug %>">Sort</label><input id="s-<%= c.slug %>" type="number" name="sort" value="<%= c.sort %>" class="admin-num">
+        <span class="muted small"><%= c.slug %> · <%= c.n %> <%= kind === 'recipe' ? 'recipe' : 'post' %><%= c.n === 1 ? '' : 's' %></span>
+        <button class="btn btn-ghost" name="action" value="save">Save</button>
+        <button class="btn btn-ghost" name="action" value="delete" data-confirm="Delete “<%= c.name %>”?" <%= c.n ? 'disabled title=\"Move its items first\"' : '' %>>Delete</button>
+      </form>
+    </li>
+  <% }) %>
+</ul>
+<%- include('_bottom') %>

@@ -1,0 +1,17 @@
+<%- include('_top') %>
+<div class="admin-sec-head"><div><h2>Tags</h2><p class="muted">Tags come from recipes. Rename one to fix a typo or merge two tags (rename “gluten-free” to “gluten free”), or remove it from every recipe.</p></div></div>
+<% if (!tags.length) { %><div class="empty">No tags yet.</div><% } %>
+<ul class="admin-list">
+  <% tags.forEach(function(t){ %>
+    <li>
+      <form method="post" action="/admin/tags" class="admin-inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="tag" value="<%= t[0] %>">
+        <a href="/recipes?tag=<%= encodeURIComponent(t[0]) %>"><b>#<%= t[0] %></b></a><span class="muted small"><%= t[1] %> recipe<%= t[1] === 1 ? '' : 's' %></span>
+        <label class="sr" for="t-<%= t[0] %>">Rename to</label><input id="t-<%= t[0] %>" name="to" placeholder="Rename to…" maxlength="30">
+        <button class="btn btn-ghost" name="action" value="rename">Rename</button>
+        <button class="btn btn-ghost" name="action" value="delete" data-confirm="Remove #<%= t[0] %> from every recipe?" formnovalidate>Remove</button>
+      </form>
+    </li>
+  <% }) %>
+</ul>
+<%- include('_bottom') %>

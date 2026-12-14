@@ -46,15 +46,36 @@ Locally, with no `DATABASE_URL` set, the site uses PGlite, a built-in copy of Po
 | `/recipes/new` | Submit a recipe with a photo (members). Goes to the review queue unless you're an admin. |
 | `/login`, `/login?intent=join` | Log in or create a free account |
 | `/profile` | "My Orchard": favorites, rated recipes, submissions, bio and newsletter setting |
-| `/admin` | Approve or reject submissions, toggle members-only, read contact messages, download subscribers as CSV |
+| `/admin` | Back office for editors and admins (see below) |
 | `/blog`, `/blog/:slug` | Blog |
 | `/our-faves`, `/about` (with contact form), `/grow-zones`, `/merch`, `/terms`, `/policy` | Content pages |
 | `/game` | Apple Catch game with a shared leaderboard |
 | `/feed.xml` | RSS feed of recipes and posts |
 
+## Admin
+
+Log in as an editor or admin and open `/admin`. Sections:
+
+- **Overview**: counts, quick actions, and alerts for pending recipes and unread messages
+- **Members**: sign-ups and activity (saves and "made it" ratings) over 7 and 28 days, newest members, recent activity
+- **Homepage**: the promo band between the hero and the latest recipes (heading, text, button, background image, on/off)
+- **Recipes**: search and filter by status; bulk publish, draft, members-only or free, clone, delete; full editor for any recipe
+- **Recipe categories** and **Blog categories**: add, rename, reorder, delete (only when unused)
+- **Blog**: drafts and published posts with categories and cover images; bulk publish, clone, delete
+- **Tags**: rename or merge a tag across every recipe, or remove it
+- **Our Faves**: add, edit, hide or delete picks
+- **Review queue**: publish (free or members-only) or reject member submissions
+- **Ratings & tips**: remove a tip or a whole rating
+- **Messages**: contact-form inbox with read and unread, reply by email
+- **Newsletter**: subscribers with where they signed up, CSV export
+- **Users** (admins only): set roles to member, editor or admin, or remove a member
+
+Roles: members submit recipes for review. Editors manage all content and publish directly. Admins can also delete and change roles. The `OrchardKeeper` account is always an admin.
+
 ## Code layout
 
-- `server.js`: routes, auth, CSRF protection, uploads (exported for Vercel, listens on a port locally)
+- `server.js`: public routes, auth, CSRF protection, uploads (exported for Vercel, listens on a port locally)
+- `admin.js`: the `/admin` back office
 - `db.js`: Postgres schema, categories and search
 - `vercel.json`: makes sure the templates ship with the function
 - `seed.js`: sample content

@@ -1,0 +1,20 @@
+<%- include('_top') %>
+<div class="admin-sec-head"><div><h2>Members &amp; engagement</h2><p class="muted">Who joined, and who’s actually saving recipes or rating what they made.</p></div>
+  <div class="admin-row-actions"><a class="btn btn-ghost" href="/admin/newsletter">Newsletter list</a><% if (isAdminRole) { %><a class="btn btn-ghost" href="/admin/users">Roles</a><% } %></div></div>
+<ul class="admin-stats">
+  <li><b><%= s.membersTotal %></b><span>Members</span></li><li><b><%= s.joined7 %></b><span>Joined (7d)</span></li><li><b><%= s.joined28 %></b><span>Joined (28d)</span></li>
+  <li><b><%= s.active7 %></b><span>Active (7d)</span></li><li><b><%= s.active28 %></b><span>Active (28d)</span></li>
+  <li><b><%= s.saves7 %></b><span>Saves (7d)</span></li><li><b><%= s.made7 %></b><span>“Made it” (7d)</span></li>
+  <li><b><%= s.newsletterTotal %></b><span>Newsletter</span></li><li><b><%= s.newsletter7 %></b><span>Newsletter (7d)</span></li>
+</ul>
+<section class="admin-card"><h3>Active members breakdown</h3><p class="muted">Active means a member saved a recipe or rated one they made during the period.</p>
+  <ul class="admin-stats"><li><b><%= s.savers7 %></b><span>Savers (7d)</span></li><li><b><%= s.makers7 %></b><span>Makers (7d)</span></li><li><b><%= s.savers28 %></b><span>Savers (28d)</span></li><li><b><%= s.makers28 %></b><span>Makers (28d)</span></li></ul></section>
+<div class="admin-grid-2">
+  <section class="admin-card"><h3>Newest members</h3>
+    <% if (!recentMembers.length) { %><p class="muted">No members yet.</p><% } %>
+    <ul class="admin-rows"><% recentMembers.forEach(function(m){ %><li><b>@<%= m.username %></b> <span class="muted">joined <%= fmtDate(m.created_at) %></span></li><% }) %></ul></section>
+  <section class="admin-card"><h3>Recent member activity</h3>
+    <% if (!activity.length) { %><p class="muted">No saves or ratings yet.</p><% } %>
+    <ul class="admin-rows"><% activity.forEach(function(a){ %><li><b>@<%= a.username %></b> <span class="muted"><%= a.kind %></span> <a href="/recipes/<%= a.slug %>"><%= a.title %></a> <span class="muted">· <%= fmtDate(a.at) %></span></li><% }) %></ul></section>
+</div>
+<%- include('_bottom') %>

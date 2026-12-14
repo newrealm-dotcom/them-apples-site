@@ -1,0 +1,16 @@
+<%- include('_top') %>
+<div class="admin-sec-head"><div><h2><%= fave.id ? 'Edit fave' : 'New fave' %></h2></div></div>
+<% if (error) { %><div class="notice notice-err" role="alert"><%= error %></div><% } %>
+<form method="post" action="<%= fave.id ? '/admin/our-faves/' + fave.id : '/admin/our-faves' %>" class="stack admin-form">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <label>Title<input name="title" required maxlength="120" value="<%= fave.title || '' %>"></label>
+  <label>Why we love it<textarea name="blurb" rows="3" maxlength="600"><%= fave.blurb || '' %></textarea></label>
+  <label>Link <small>Optional. Must start with https://</small><input type="url" name="url" value="<%= fave.url || '' %>" placeholder="https://"></label>
+  <div class="row">
+    <label>Section<select name="kind"><% kinds.forEach(function(k){ %><option value="<%= k[0] %>" <%= fave.kind === k[0] ? 'selected' : '' %>><%= k[1] %></option><% }) %></select></label>
+    <label>Status<select name="status"><option value="published">Published</option><option value="draft" <%= fave.status === 'draft' ? 'selected' : '' %>>Draft</option></select></label>
+    <label>Sort order<input type="number" name="sort" value="<%= fave.sort || 0 %>"></label>
+  </div>
+  <button class="btn btn-red">Save fave</button>
+</form>
+<%- include('_bottom') %>

@@ -1,0 +1,21 @@
+<%- include('_top') %>
+<div class="admin-sec-head"><div><h2>Review queue</h2><p class="muted"><%= pending.length ? pending.length + ' recipe' + (pending.length === 1 ? '' : 's') + ' waiting. Open one to see it exactly as it will appear.' : 'All caught up. Nothing is waiting for review.' %></p></div></div>
+<ul class="admin-list">
+  <% pending.forEach(function(r){ var ni = r.ingredientGroups.reduce(function(a,g){ return a + g.items.length; }, 0), ns = r.stepGroups.reduce(function(a,g){ return a + g.steps.length; }, 0); %>
+    <li class="admin-review">
+      <span class="admin-list-img"><%- include('../partials/art', { r: r }) %></span>
+      <div class="admin-list-main">
+        <a href="/recipes/<%= r.slug %>"><b><%= r.title %></b></a>
+        <span class="muted small">From @<%= r.author || 'a member' %> on <%= fmtDate(r.created_at) %> · <%= r.categoryName %> · <%= ni %> ingredients, <%= ns %> steps</span>
+        <% if (r.description) { %><p><%= r.description %></p><% } %>
+      </div>
+      <form method="post" action="/admin/review/<%= r.id %>" class="admin-row-actions"><input type="hidden" name="_csrf" value="<%= csrf %>">
+        <a class="btn btn-ghost" href="/admin/recipes/<%= r.id %>/edit">Edit</a>
+        <button class="btn btn-red" name="action" value="approve">Publish</button>
+        <button class="btn btn-ghost" name="action" value="approve-premium">Publish as members-only</button>
+        <button class="btn btn-ghost" name="action" value="reject">Reject</button>
+      </form>
+    </li>
+  <% }) %>
+</ul>
+<%- include('_bottom') %>

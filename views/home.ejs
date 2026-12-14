@@ -17,6 +17,16 @@
   </div>
 </section>
 
+<% if (promo) { %>
+<section class="promo-band" <% if (promo.image) { %>style="--promo-img:url('<%= promo.image.replace(/'/g, '%27') %>')"<% } %>>
+  <div class="wrap promo-inner">
+    <% if (promo.heading) { %><h2><%= promo.heading %></h2><% } %>
+    <% if (promo.body) { %><p><%= promo.body %></p><% } %>
+    <% if (promo.buttonLabel) { %><a class="btn btn-cream" href="<%= promo.buttonHref %>"><%= promo.buttonLabel %></a><% } %>
+  </div>
+</section>
+<% } %>
+
 <section class="wrap section" id="latest">
   <div class="section-head"><h2>Fresh off the tree</h2><a href="/recipes">View all recipes →</a></div>
   <div class="grid"><% fresh.forEach(function(r){ %><%- include('partials/card', { r: r }) %><% }) %></div>

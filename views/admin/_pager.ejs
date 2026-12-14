@@ -1,0 +1,7 @@
+<% if (pages > 1) { var qs = function(p){ var u = new URLSearchParams(extra || {}); if (p > 1) u.set('page', p); var s = u.toString(); return base + (s ? '?' + s : ''); }; %>
+<nav class="admin-pager" aria-label="Pages">
+  <% if (page > 1) { %><a class="btn btn-ghost" href="<%= qs(page - 1) %>">Previous</a><% } else { %><span class="btn btn-ghost" aria-disabled="true">Previous</span><% } %>
+  <span>Page <%= page %> of <%= pages %></span>
+  <% if (page < pages) { %><a class="btn btn-ghost" href="<%= qs(page + 1) %>">Next</a><% } else { %><span class="btn btn-ghost" aria-disabled="true">Next</span><% } %>
+</nav>
+<% } %>

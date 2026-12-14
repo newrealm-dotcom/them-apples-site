@@ -1,0 +1,19 @@
+<%- include('_top') %>
+<div class="admin-sec-head"><div><h2>Users &amp; roles</h2><p class="muted">Members submit recipes for review. Editors manage all content and can publish. Admins can also delete content and change roles.</p></div></div>
+<form class="admin-filter" method="get" action="/admin/users"><input type="search" name="q" value="<%= q %>" placeholder="Search username or email" aria-label="Search members"><button class="btn btn-ghost">Search</button></form>
+<ul class="admin-list">
+  <% users.forEach(function(u){ var me = u.id === user.id; %>
+    <li>
+      <div class="admin-list-main"><b>@<%= u.username %></b><span class="muted small"><%= u.email %> · joined <%= fmtDate(u.created_at) %></span></div>
+      <form method="post" action="/admin/users/<%= u.id %>" class="admin-row-actions"><input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label class="sr" for="r-<%= u.id %>">Role</label>
+        <select id="r-<%= u.id %>" name="role" <%= me ? 'disabled' : '' %>><% ['member','editor','admin'].forEach(function(r){ %><option value="<%= r %>" <%= u.role === r ? 'selected' : '' %>><%= r %></option><% }) %></select>
+        <% if (me) { %><span class="muted small">That’s you</span><% } else { %>
+          <button class="btn btn-ghost" name="action" value="role">Save</button>
+          <button class="btn btn-ghost" name="action" value="delete" data-confirm="Remove @<%= u.username %> and their ratings and favorites?">Remove</button>
+        <% } %>
+      </form>
+    </li>
+  <% }) %>
+</ul>
+<%- include('_bottom') %>

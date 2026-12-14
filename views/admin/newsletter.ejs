@@ -1,0 +1,10 @@
+<%- include('_top') %>
+<div class="admin-sec-head"><div><h2>Newsletter</h2><p class="muted"><%= rows.length ? rows.length + ' signup' + (rows.length === 1 ? '' : 's') + '. Source shows where they joined: footer, join form or profile.' : 'No newsletter signups yet.' %></p></div><a class="btn btn-red" href="/admin/newsletter.csv">Download CSV</a></div>
+<% if (!rows.length) { %><div class="empty">When someone signs up, they’ll show up here.</div><% } %>
+<ul class="admin-list">
+  <% rows.forEach(function(r){ %>
+    <li><div class="admin-list-main"><a href="mailto:<%= r.email %>"><b><%= r.email %></b></a><span class="muted small"><%= fmtDate(r.created_at) %><% if (r.source) { %> · <%= r.source %><% } %></span></div>
+      <form method="post" action="/admin/newsletter/delete" class="admin-row-actions"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="email" value="<%= r.email %>"><button class="btn btn-ghost" data-confirm="Remove <%= r.email %> from the list?">Remove</button></form></li>
+  <% }) %>
+</ul>
+<%- include('_bottom') %>

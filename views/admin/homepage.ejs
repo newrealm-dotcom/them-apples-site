@@ -1,0 +1,16 @@
+<%- include('_top') %>
+<div class="admin-sec-head"><div><h2>Homepage promo</h2><p class="muted">A full-width band between the hero and “Fresh off the tree.” Use it for a seasonal feature, a partner or an announcement.</p></div><a class="btn btn-ghost" href="/" target="_blank" rel="noopener">View homepage</a></div>
+<form method="post" action="/admin/homepage" enctype="multipart/form-data" class="stack admin-form">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <label class="check"><input type="checkbox" name="enabled" <%= promo.enabled ? 'checked' : '' %>> Show the promo on the homepage</label>
+  <label>Header text<input name="heading" maxlength="120" value="<%= promo.heading %>" placeholder="Cider season is here"></label>
+  <label>Body text<textarea name="body" rows="3" maxlength="400"><%= promo.body %></textarea></label>
+  <div class="row">
+    <label>Button text<input name="buttonLabel" maxlength="40" value="<%= promo.buttonLabel %>" placeholder="See the recipes"></label>
+    <label>Button link<input name="buttonHref" maxlength="300" value="<%= promo.buttonHref %>" placeholder="/recipes"></label>
+  </div>
+  <label>Background image <small>Optional. JPG, PNG or WebP up to 4 MB.</small><input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
+  <% if (promo.image) { %><div class="admin-thumb-row"><img src="<%= promo.image %>" alt="" class="admin-thumb-lg"><label class="check"><input type="checkbox" name="removeImage"> Remove image</label></div><% } %>
+  <button class="btn btn-red">Save promo</button>
+</form>
+<%- include('_bottom') %>

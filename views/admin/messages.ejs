@@ -1,0 +1,19 @@
+<%- include('_top') %>
+<div class="admin-sec-head"><div><h2>Messages</h2><p class="muted">From the contact form on the About page. Unread messages are listed first.</p></div></div>
+<% if (!messages.length) { %><div class="empty">No messages yet.</div><% } %>
+<ul class="admin-list">
+  <% messages.forEach(function(m){ %>
+    <li class="admin-review <%= m.read_at ? '' : 'is-unread' %>">
+      <div class="admin-list-main">
+        <span><% if (!m.read_at) { %><span class="admin-badge">new</span> <% } %><b><%= m.name %></b> <a href="mailto:<%= m.email %>"><%= m.email %></a> <span class="muted small">· <%= fmtDate(m.created_at) %></span></span>
+        <p class="admin-msg"><%= m.body %></p>
+      </div>
+      <form method="post" action="/admin/messages/<%= m.id %>" class="admin-row-actions"><input type="hidden" name="_csrf" value="<%= csrf %>">
+        <a class="btn btn-ghost" href="mailto:<%= m.email %>?subject=<%= encodeURIComponent('Re: your message to How You Like Them Apples') %>">Reply</a>
+        <% if (m.read_at) { %><button class="btn btn-ghost" name="action" value="unread">Mark unread</button><% } else { %><button class="btn btn-ghost" name="action" value="read">Mark read</button><% } %>
+        <button class="btn btn-ghost" name="action" value="delete" data-confirm="Delete this message?">Delete</button>
+      </form>
+    </li>
+  <% }) %>
+</ul>
+<%- include('_bottom') %>

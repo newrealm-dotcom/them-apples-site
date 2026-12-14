@@ -227,7 +227,7 @@ const RECIPES = [
 
 const POSTS = [
   {
-    title: 'Which Apple for Which Job? A No-Nonsense Field Guide',
+    title: 'Which Apple for Which Job? A No-Nonsense Field Guide', category: 'varieties',
     excerpt: 'Tart for pies, crisp for snacking, soft for sauce. Here’s how to pick the right apple every time.',
     body: `Walk into any orchard store in October and you’ll face a wall of bins with names like poetry. Some of those apples will turn to mush in a pie. Some will stay crunchy for days in a lunchbox. A little knowledge saves a lot of disappointment.
 
@@ -244,7 +244,7 @@ McIntosh and Cortland collapse quickly when heated. That’s a flaw in a pie and
 Our best pies use two or three varieties. A firm apple for structure plus a softer one that melts into the gaps gives you a filling that slices clean and tastes like more than one note.`,
   },
   {
-    title: 'How to Keep Cut Apples From Browning',
+    title: 'How to Keep Cut Apples From Browning', category: 'kitchen-tests',
     excerpt: 'Lemon is fine, but salt water is better. We tested five methods so your lunchbox slices stay bright.',
     body: `Cut apples brown because an enzyme reacts with oxygen. You can’t stop the air, but you can slow the enzyme down.
 
@@ -258,7 +258,7 @@ A five-minute soak in ½ teaspoon of salt per cup of cold water, followed by a q
 Lemon juice works well but adds a sour edge. Great for slaw, less great for a kid’s snack.`,
   },
   {
-    title: 'A Weekend at the Cider Mill',
+    title: 'A Weekend at the Cider Mill', category: 'orchard-trips',
     excerpt: 'Press days, wooden racks and the smell of a thousand bruised apples. A love letter to fall’s best field trip.',
     body: `There’s a particular sound a cider press makes when the racks are stacked and the screw comes down. It’s a creak, then a rush, and suddenly there’s a river of amber juice.
 
@@ -291,7 +291,7 @@ async function seed({ reset = false } = {}) {
     const prod = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
     if (process.env.ADMIN_PASSWORD || !prod) {
       const pw = process.env.ADMIN_PASSWORD || require('crypto').randomBytes(9).toString('base64url');
-      admin = await get(`INSERT INTO users (email, username, password_hash, is_admin, bio) VALUES (?, ?, ?, 1, ?)
+      admin = await get(`INSERT INTO users (email, username, password_hash, is_admin, role, bio) VALUES (?, ?, ?, 1, 'admin', ?)
         ON CONFLICT DO NOTHING RETURNING id`,
         (process.env.ADMIN_EMAIL || 'admin@example.com').toLowerCase(), 'OrchardKeeper', bcrypt.hashSync(pw, 10), 'Head picker. Professional apple pusher.');
       if (!process.env.ADMIN_PASSWORD) console.log(`\n  Admin login → username: OrchardKeeper  password: ${pw}\n  (set ADMIN_PASSWORD to choose your own)\n`);
@@ -309,8 +309,8 @@ async function seed({ reset = false } = {}) {
   }
   for (const [i, p] of POSTS.entries()) {
     const slug = p.title.toLowerCase().replace(/['’?]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    await run('INSERT INTO posts (slug, title, excerpt, body, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (slug) DO NOTHING',
-      slug, p.title, p.excerpt, p.body, new Date(now - (i * 6 + 1) * 86400000).toISOString());
+    await run('INSERT INTO posts (slug, title, excerpt, body, category, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (slug) DO NOTHING',
+      slug, p.title, p.excerpt, p.body, p.category || '', new Date(now - (i * 6 + 1) * 86400000).toISOString());
   }
   for (const f of FAVES) await run('INSERT INTO faves (kind, title, blurb) VALUES (?, ?, ?) ON CONFLICT (title) DO NOTHING', f.kind, f.title, f.blurb);
   console.log(`Seeded ${RECIPES.length} recipes, ${POSTS.length} posts, ${FAVES.length} faves.`);

@@ -1,0 +1,27 @@
+<%- include('_top') %>
+<ul class="admin-stats">
+  <li><b><%= counts.recipes %></b><span>Published recipes</span></li>
+  <li class="<%= counts.pending ? 'is-alert' : '' %>"><b><%= counts.pending %></b><span>Pending review</span></li>
+  <li><b><%= counts.drafts %></b><span>Recipe drafts</span></li>
+  <li><b><%= counts.posts %></b><span>Blog posts</span></li>
+  <li><b><%= counts.categories %></b><span>Recipe categories</span></li>
+  <li><b><%= counts.tags %></b><span>Tags</span></li>
+  <li><b><%= counts.blogCategories %></b><span>Blog categories</span></li>
+  <li><b><%= counts.faves %></b><span>Our Faves</span></li>
+  <li><b><%= counts.members %></b><span>Members</span></li>
+  <li><b><%= counts.subscribers %></b><span>Newsletter</span></li>
+  <li><b><%= counts.tipsRecent %></b><span>Ratings this week</span></li>
+  <li class="<%= counts.unread ? 'is-alert' : '' %>"><b><%= counts.unread %></b><span>Unread messages</span></li>
+</ul>
+<div class="admin-actions">
+  <a class="btn btn-red" href="/recipes/new">New recipe</a>
+  <a class="btn btn-ghost" href="/admin/posts/new">New blog post</a>
+  <a class="btn btn-ghost" href="/admin/our-faves/new">New fave</a>
+  <a class="btn btn-ghost" href="/admin/homepage">Edit homepage promo</a>
+  <a class="btn btn-ghost" href="/admin/members">Member engagement</a>
+  <a class="btn btn-ghost" href="/admin/categories">Recipe categories</a>
+  <a class="btn btn-ghost" href="/admin/tags">Tags</a>
+  <a class="btn btn-ghost" href="/admin/blog-categories">Blog categories</a>
+  <a class="btn btn-ghost" href="/admin/newsletter.csv">Download subscribers</a>
+</div>
+<%- include('_bottom') %>
