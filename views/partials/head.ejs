@@ -14,25 +14,60 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<%
+  var blogActive = path.startsWith('/blog') || path.startsWith('/our-faves');
+  var cur = function (href, exact) { return (exact ? path === href : path.startsWith(href)) ? ' aria-current="page"' : ''; };
+%>
 <header class="site-header">
-  <div class="wrap header-inner">
-    <a class="brand" href="/"><img src="/static/img/logo-small.png" alt="" width="56" height="56"><span>How You Like<br><b>Them Apples</b></span></a>
-    <button class="nav-toggle" aria-expanded="false" aria-controls="nav" aria-label="Menu">☰</button>
-    <nav id="nav" class="main-nav">
-      <% [['/recipes','Recipes'],['/blog','Blog'],['/our-faves','Our Faves'],['/merch','Merch'],['/about','About']].forEach(function(l){ %>
-        <a href="<%= l[0] %>" class="<%= path.startsWith(l[0]) ? 'active' : '' %>"><%= l[1] %></a>
-      <% }) %>
-      <span class="nav-actions">
-        <button class="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">◐</button>
-        <a class="btn btn-ghost" href="/recipes/new">+ Add a recipe</a>
-        <% if (user) { %>
-          <% if (user.isStaff) { %><a class="btn btn-ghost" href="/admin">Admin</a><% } %>
-          <a class="btn btn-red" href="/profile">My Orchard</a>
-        <% } else { %>
-          <a class="btn btn-red" href="/login?intent=join">Join</a>
-        <% } %>
-      </span>
+  <div class="wrap top-inner">
+    <div class="mobile-nav">
+      <button class="hamburger" type="button" aria-expanded="false" aria-controls="mobile-nav-panel" aria-label="Open menu"><span class="hamburger-lines" aria-hidden="true"><i></i><i></i><i></i></span></button>
+      <div class="mobile-nav-backdrop" hidden></div>
+      <div id="mobile-nav-panel" class="mobile-nav-panel" hidden>
+        <nav class="mobile-nav-links" aria-label="Site">
+          <a href="/"<%- cur('/', true) %>>Home</a>
+          <a href="/recipes"<%- path.startsWith('/recipes') && path !== '/recipes/new' ? ' aria-current="page"' : '' %>>Recipes</a>
+          <a href="/blog"<%- cur('/blog') %>>Blog</a>
+          <a href="/our-faves"<%- cur('/our-faves') %>>Our Faves</a>
+          <a href="/merch"<%- cur('/merch') %>>Merch</a>
+          <a href="/about"<%- cur('/about', true) %>>About</a>
+          <% if (user) { %><a href="/profile"<%- cur('/profile') %>>My Orchard</a><% } %>
+          <% if (user && user.isStaff) { %><a href="/admin"<%- cur('/admin') %>>Admin</a><% } %>
+        </nav>
+        <div class="mobile-nav-actions">
+          <% if (!user) { %><a class="btn btn-ghost" href="<%= hasAccount ? '/login' : '/login?intent=join' %>"><%= hasAccount ? 'Sign in' : 'Join' %></a><% } %>
+          <a class="btn btn-red" href="/recipes/new">Add a recipe</a>
+        </div>
+      </div>
+    </div>
+    <nav class="top-nav" aria-label="Main">
+      <a href="/recipes"<%- path.startsWith('/recipes') && path !== '/recipes/new' ? ' aria-current="page"' : '' %>>Recipes</a>
+      <details class="top-more"<%- blogActive ? ' data-active="true"' : '' %>>
+        <summary class="top-more-summary">Blog <span class="top-more-arrow" aria-hidden="true"></span></summary>
+        <div class="top-more-menu">
+          <a href="/blog"<%- cur('/blog') %>>Blog</a>
+          <a href="/our-faves"<%- cur('/our-faves') %>>Our Faves</a>
+        </div>
+      </details>
+      <a href="/merch"<%- cur('/merch') %>>Merch</a>
+      <a href="/about"<%- cur('/about', true) %>>About</a>
     </nav>
+    <a class="brand" href="/" aria-label="How You Like Them Apples, home"><img src="/static/img/logo.png" alt="" width="120" height="120"></a>
+    <div class="top-end">
+      <button class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode"><span class="theme-toggle-track" aria-hidden="true"><span class="theme-toggle-thumb"></span></span><span class="theme-toggle-label">Light</span></button>
+      <% if (user) { %>
+        <div class="profile-menu">
+          <a class="avatar-link" href="/profile" aria-label="Your profile, <%= user.username %>"><span aria-hidden="true"><%= (user.username || 'Y').slice(0, 1).toUpperCase() %></span></a>
+          <div class="profile-chip-meta">
+            <a class="profile-chip-name" href="/profile"><%= user.username %></a>
+            <% if (user.isStaff) { %><a class="profile-chip-admin" href="/admin">Admin</a><% } %>
+            <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button type="submit" class="profile-logout">Log out</button></form>
+          </div>
+        </div>
+      <% } %>
+      <a class="btn btn-small top-add-recipe<%= user ? ' btn-red' : ' btn-ghost' %>" href="/recipes/new">Add a recipe</a>
+      <% if (!user) { %><a class="top-sign-in" href="<%= hasAccount ? '/login' : '/login?intent=join' %>"><%= hasAccount ? 'Sign in' : 'Join' %></a><% } %>
+    </div>
   </div>
 </header>
 <% if (flash) { %><div class="flash flash-<%= flash.type %>" role="status"><div class="wrap"><%= flash.text %></div></div><% } %>

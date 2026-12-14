@@ -4,18 +4,55 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
   // dark mode
-  $('.theme-toggle')?.addEventListener('click', () => {
+  const themeBtn = $('.theme-toggle');
+  const syncTheme = () => {
+    if (!themeBtn) return;
+    const dark = document.documentElement.dataset.theme === 'dark';
+    themeBtn.setAttribute('aria-checked', String(dark));
+    $('.theme-toggle-label', themeBtn).textContent = dark ? 'Dark' : 'Light';
+  };
+  syncTheme();
+  themeBtn?.addEventListener('click', () => {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = next;
     try { localStorage.setItem('theme', next); } catch (e) {}
+    syncTheme();
   });
 
-  // mobile nav
-  const toggle = $('.nav-toggle');
-  toggle?.addEventListener('click', () => {
-    const open = $('#nav').classList.toggle('open');
-    toggle.setAttribute('aria-expanded', open);
+  // header: compact logo after scrolling
+  const onScroll = () => document.documentElement.classList.toggle('header-scrolled', window.scrollY >= 24);
+  onScroll();
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  // header: Blog dropdown opens on hover, closes on outside click / Escape
+  $$('.top-more').forEach(d => {
+    let t;
+    d.addEventListener('mouseenter', () => { clearTimeout(t); d.open = true; });
+    d.addEventListener('mouseleave', () => { t = setTimeout(() => { d.open = false; }, 120); });
+    d.addEventListener('focusout', e => { if (!d.contains(e.relatedTarget)) d.open = false; });
   });
+  document.addEventListener('click', e => $$('.top-more[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+
+  // header: hamburger drawer
+  const mnav = $('.mobile-nav');
+  if (mnav) {
+    const btn = $('.hamburger', mnav), panel = $('.mobile-nav-panel', mnav), back = $('.mobile-nav-backdrop', mnav);
+    const setOpen = open => {
+      mnav.classList.toggle('is-open', open);
+      panel.hidden = !open;
+      back.hidden = !open;
+      btn.setAttribute('aria-expanded', open);
+      btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      document.body.style.overflow = open ? 'hidden' : '';
+    };
+    btn.addEventListener('click', () => setOpen(panel.hidden));
+    back.addEventListener('click', () => setOpen(false));
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      $$('.top-more[open]').forEach(d => { d.open = false; });
+    });
+  }
 
   // recipes: load more
   const more = $('#load-more');

@@ -86,6 +86,7 @@ app.use(async (req, res, next) => {
   res.locals.user = req.user;
   res.locals.csrf = req.session.csrf;
   res.locals.path = req.path;
+  res.locals.hasAccount = /(?:^|;\s*)ha=1/.test(req.headers.cookie || '');
   res.locals.categories = CATEGORIES;
   res.locals.blogCategories = BLOG_CATEGORIES;
   res.locals.flash = req.session.flash || null;
@@ -235,6 +236,7 @@ app.post('/login', async (req, res) => {
     return res.status(401).render('login', { title: 'Log in', intent: 'login', next, error: 'That email and password don’t match.', form: { email: id } });
   }
   req.session.userId = user.id;
+  res.cookie('ha', '1', { maxAge: 365 * 864e5, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' });
   flash(req, 'ok', `Welcome back, ${user.username}!`);
   res.redirect(next);
 });
@@ -254,6 +256,7 @@ app.post('/join', async (req, res) => {
   const row = await get('INSERT INTO users (email, username, password_hash) VALUES (?, ?, ?) RETURNING id', email, username, bcrypt.hashSync(password, 10));
   if (req.body.newsletter) await run("INSERT INTO subscribers (email, source) VALUES (?, 'join') ON CONFLICT DO NOTHING", email);
   req.session.userId = row.id;
+  res.cookie('ha', '1', { maxAge: 365 * 864e5, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' });
   flash(req, 'ok', `Welcome to the orchard, ${username}! Every recipe is unlocked now.`);
   res.redirect(next);
 });
