@@ -244,6 +244,8 @@ input, select, textarea { font: inherit; color: var(--text); background: var(--s
 .footer-copy strong { font-weight: 800; }
 .site-footer .footer-top { position: absolute; right: 24px; bottom: 24px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: #441401; color: #DDC03C; box-shadow: 3px 3px 0 rgba(68, 20, 1, .35); }
 .footer-top svg { color: #DDC03C; }
+.footer-mascot { display: block; width: 180px; height: auto; margin: 32px auto 0; }
+@media (min-width: 1280px) { .footer-mascot { position: absolute; left: 50px; bottom: 53px; width: 280px; margin: 0; } }
 .site-footer a:focus-visible { outline: 3px solid #441401; outline-offset: 3px; }
 @media (max-width: 640px) {
   .site-footer { padding: 40px 16px 88px; }
