@@ -262,68 +262,229 @@ module.exports = function mountAdmin(app, h) {
   });
 
   // ---------- blog posts ----------
+  // ---------- blog posts (works like the Totally Gone Bananas admin) ----------
+  const POSTS_PAGE = 10;
+  const ET = 'America/New_York';
+  // offset in minutes of US Eastern time at a given instant (e.g. -300 or -240)
+  function etOffsetMin(date) {
+    const name = new Intl.DateTimeFormat('en-US', { timeZone: ET, timeZoneName: 'shortOffset' }).formatToParts(date).find(x => x.type === 'timeZoneName').value;
+    const m = /GMT([+-]\d+)(?::(\d+))?/.exec(name);
+    return m ? parseInt(m[1], 10) * 60 + (m[2] ? Math.sign(parseInt(m[1], 10)) * parseInt(m[2], 10) : 0) : -300;
+  }
+  // "2026-12-14T09:30" in Eastern time -> Date
+  function easternLocalToDate(v) {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(v || ''))) return null;
+    const asUtc = Date.parse(v + ':00Z');
+    const guess = new Date(asUtc - etOffsetMin(new Date(asUtc)) * 60000);
+    return new Date(asUtc - etOffsetMin(guess) * 60000);
+  }
+  // Date -> "2026-12-14T09:30" in Eastern time
+  function toEasternLocal(d) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: ET, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(d)).map(x => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  }
+  const normTag = t => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 40);
+  const TAG_OK = /^[a-z0-9][a-z0-9 \-]*$/;
+
+  async function postTagChoices(post) {
+    const set = new Set();
+    for (const r of await all('SELECT tags FROM recipes')) splitList(r.tags).forEach(t => set.add(normTag(t)));
+    for (const r of await all("SELECT tags FROM posts WHERE tags <> ''")) splitList(r.tags).forEach(t => set.add(normTag(t)));
+    splitList(post && post.tags).forEach(t => set.add(normTag(t)));
+    set.delete('');
+    return [...set].sort();
+  }
+  async function postFormView(res, post, errors) {
+    await loadCategories(true);
+    const selectedCats = [...new Set([post.category, ...splitList(post.categories)].filter(Boolean))];
+    view(res, 'post-form', {
+      section: 'Blog', post, errors: errors || [],
+      selectedCats, tagChoices: await postTagChoices(post), selectedTags: splitList(post.tags).map(normTag),
+      bodyHtml: h.renderPostBody(post.body || ''),
+      publishedLocal: toEasternLocal(post.created_at || new Date()),
+      // uploads live in /photos/ or Vercel Blob; anything else was pasted as a URL
+      coverIsUrl: !!post.cover && !post.cover.startsWith('/photos/') && !/\.blob\.vercel-storage\.com\//i.test(post.cover)
+    });
+  }
+
   app.get('/admin/posts', async (req, res) => {
     const total = (await get('SELECT COUNT(*)::int AS n FROM posts')).n;
-    const page = Math.min(pageOf(req), Math.max(1, Math.ceil(total / PAGE_SIZE)));
+    const pages = Math.max(1, Math.ceil(total / POSTS_PAGE));
+    const page = Math.min(pageOf(req), pages);
     const posts = await all(`SELECT * FROM posts ORDER BY CASE status WHEN 'draft' THEN 0 ELSE 1 END, created_at DESC LIMIT ? OFFSET ?`,
-      PAGE_SIZE, (page - 1) * PAGE_SIZE);
-    view(res, 'posts', { section: 'Blog', posts, total, page, pages: Math.ceil(total / PAGE_SIZE) });
+      POSTS_PAGE, (page - 1) * POSTS_PAGE);
+    const now = Date.now();
+    posts.forEach(p => {
+      p.scheduled = p.status === 'published' && new Date(p.created_at).getTime() > now;
+      p.detail = p.status === 'published' ? `${p.scheduled ? 'scheduled' : 'published'} ${fmtDate(p.created_at)}` : `updated ${fmtDate(p.updated_at)}`;
+    });
+    view(res, 'posts', { section: 'Blog', posts, total, page, pages });
   });
-  app.get('/admin/posts/new', (req, res) => view(res, 'post-form', { section: 'Blog', post: { status: 'draft', category: '' }, error: null }));
+  const fmtDate = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: ET });
+
+  app.get('/admin/posts/new', (req, res) => postFormView(res, { status: 'draft', category: '', categories: '', tags: '' }));
   app.get('/admin/posts/:id/edit', async (req, res) => {
     const post = await get('SELECT * FROM posts WHERE id = ?', parseInt(req.params.id, 10) || 0);
     if (!post) return notFound(res);
-    view(res, 'post-form', { section: 'Blog', post, error: null });
+    postFormView(res, post);
   });
+
   async function savePost(req, res, existing) {
     const b = req.body;
+    const intent = b.intent === 'draft' ? 'draft' : 'publish';
+    const errors = [];
     const title = String(b.title || '').trim().slice(0, 160);
-    const data = {
-      title, excerpt: String(b.excerpt || '').trim().slice(0, 400), body: String(b.body || '').slice(0, 50000),
-      category: BLOG_CATEGORIES.some(c => c.slug === b.category) ? b.category : '',
-      status: POST_STATUSES.includes(b.status) ? b.status : 'draft',
-    };
-    if (title.length < 3 || !data.body.trim()) return view(res.status(400), 'post-form', { section: 'Blog', post: { ...existing, ...data }, error: 'Add a title and some text.' });
-    const cover = b.removeCover ? '' : (await savePhoto(req.file)) || (existing && existing.cover) || '';
-    if (existing) {
-      let slug = existing.slug;
-      const wanted = slugify(String(b.slug || '').trim() || title);
-      if (wanted !== slug) slug = await uniquePostSlug(wanted);
-      const publishedNow = existing.status !== 'published' && data.status === 'published';
-      await run(`UPDATE posts SET slug = ?, title = ?, excerpt = ?, body = ?, category = ?, status = ?, cover = ?, updated_at = now()
-        ${publishedNow ? ', created_at = now()' : ''} WHERE id = ?`, slug, data.title, data.excerpt, data.body, data.category, data.status, cover, existing.id);
-      flash(req, 'ok', 'Post saved.');
-      return res.redirect(`/admin/posts/${existing.id}/edit`);
+    const bodyHtml = h.sanitizePostHtml(String(b.body || '').slice(0, 200000));
+    const bodyText = h.htmlToText(bodyHtml);
+    let excerpt = String(b.excerpt || '').trim().slice(0, 400);
+    const seoTitle = String(b.seoTitle || '').trim().slice(0, 70);
+    const metaDescription = String(b.metaDescription || '').trim().slice(0, 160);
+
+    // categories: ticked existing ones + any typed new ones (created on save)
+    await loadCategories(true);
+    const cats = [];
+    for (const c of [].concat(b.categories || [])) if (BLOG_CATEGORIES.some(x => x.slug === c) && !cats.includes(c)) cats.push(c);
+    for (const name of [].concat(b.newCategories || []).concat(b.newCategory || []).map(n => String(n).trim().replace(/\s+/g, ' ')).filter(Boolean)) {
+      if (name.length < 2 || name.length > 40) { errors.push('Category names need 2 to 40 characters.'); continue; }
+      const slug = (slugify(name) || 'category').slice(0, 40);
+      if (!BLOG_CATEGORIES.some(x => x.slug === slug)) await run('INSERT INTO blog_categories (slug, name, sort) VALUES (?, ?, 999) ON CONFLICT (slug) DO NOTHING', slug, name);
+      if (!cats.includes(slug)) cats.push(slug);
     }
-    const slug = await uniquePostSlug(slugify(String(b.slug || '').trim() || title));
-    const row = await get(`INSERT INTO posts (slug, title, excerpt, body, category, status, cover) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-      slug, data.title, data.excerpt, data.body, data.category, data.status, cover);
-    flash(req, 'ok', data.status === 'published' ? 'Post published.' : 'Draft saved.');
-    res.redirect(`/admin/posts/${row.id}/edit`);
+    await loadCategories(true);
+
+    // tags: ticked + custom (comma separated)
+    const tags = [];
+    for (const raw of [].concat(b.tags || []).concat(String(b.customTags || '').split(','))) {
+      const t = normTag(raw);
+      if (!t) continue;
+      if (!TAG_OK.test(t)) { errors.push(`“${t}”: tags can use letters, numbers, spaces or hyphens.`); continue; }
+      if (!tags.includes(t)) tags.push(t);
+    }
+
+    // head JSON (optional): must parse
+    let headJson = existing ? existing.head_json : '';
+    if (b.removeHeadJson) headJson = '';
+    const headText = String(b.headJsonText || '').trim();
+    if (headText) {
+      if (headText.length > 100000) errors.push('Keep the JSON file under 100 KB.');
+      else { try { headJson = JSON.stringify(JSON.parse(headText)); } catch (e) { errors.push('That head JSON file isn’t valid JSON.'); } }
+    }
+
+    // publish date (Eastern time)
+    const when = b.publishedAt ? easternLocalToDate(b.publishedAt) : new Date();
+    if (!when) errors.push('Pick a valid publish date and time.');
+
+    // cover: uploaded file, pasted URL, existing, or removed
+    let cover = existing ? existing.cover : '';
+    if (b.removeCover) cover = '';
+    if (b.coverMode === 'url') {
+      const url = String(b.coverUrl || '').trim();
+      if (url && !/^(https?:\/\/|\/(?!\/))/i.test(url)) errors.push('Cover URL must start with https://, http:// or /');
+      else cover = url;
+    } else {
+      const uploaded = await savePhoto(req.file);
+      if (uploaded) cover = uploaded;
+    }
+
+    if (!title) errors.push('Give your post a title.');
+    if (!bodyText && !/<(img|iframe|video)\b/i.test(bodyHtml)) errors.push('Write something in the body.');
+    if (!excerpt && bodyText) excerpt = bodyText.length > 180 ? bodyText.slice(0, 177).replace(/\s+\S*$/, '') + '…' : bodyText;
+
+    let slug = slugify(String(b.slug || '').trim() || title).slice(0, 80);
+    const draft = {
+      ...(existing || {}), title, excerpt, body: bodyHtml, seo_title: seoTitle, meta_description: metaDescription,
+      category: cats[0] || '', categories: cats.join(','), tags: tags.join(','), head_json: headJson, cover, slug,
+      created_at: when || (existing && existing.created_at) || new Date()
+    };
+    if (errors.length) return postFormView(res.status(400), { ...draft, slug: String(b.slug || '') }, [...new Set(errors)]);
+
+    if (!existing || slug !== existing.slug) {
+      const clash = await get('SELECT id FROM posts WHERE slug = ?', slug);
+      if (clash && (!existing || clash.id !== existing.id)) slug = await uniquePostSlug(slug);
+    }
+    const status = intent === 'publish' ? 'published' : 'draft';
+    const vals = [slug, title, excerpt, bodyHtml, cats[0] || '', cats.join(','), tags.join(','), seoTitle, metaDescription, headJson, status, cover, when.toISOString()];
+    let id;
+    if (existing) {
+      await run(`UPDATE posts SET slug = ?, title = ?, excerpt = ?, body = ?, category = ?, categories = ?, tags = ?, seo_title = ?, meta_description = ?,
+        head_json = ?, status = ?, cover = ?, created_at = ?, updated_at = now() WHERE id = ?`, ...vals, existing.id);
+      id = existing.id;
+    } else {
+      id = (await get(`INSERT INTO posts (slug, title, excerpt, body, category, categories, tags, seo_title, meta_description, head_json, status, cover, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`, ...vals)).id;
+    }
+    if (status === 'published') {
+      flash(req, 'ok', when > new Date() ? `Scheduled. It goes live ${fmtDate(when)}.` : (existing && existing.status === 'published' ? 'Post updated.' : 'Post published.'));
+      return res.redirect(`/blog/${slug}`);
+    }
+    flash(req, 'ok', 'Draft saved.');
+    res.redirect('/admin/posts');
   }
   async function uniquePostSlug(base) {
     let slug = base, i = 2;
     while (await get('SELECT 1 FROM posts WHERE slug = ?', slug)) slug = `${base}-${i++}`;
     return slug;
   }
+  async function clonePost(id) {
+    const p = await get('SELECT * FROM posts WHERE id = ?', id);
+    if (!p) return null;
+    const row = await get(`INSERT INTO posts (slug, title, excerpt, body, category, categories, tags, seo_title, meta_description, head_json, cover, status)
+      SELECT ?, title || ' (copy)', excerpt, body, category, categories, tags, seo_title, meta_description, head_json, cover, 'draft' FROM posts WHERE id = ? RETURNING id`,
+      await uniquePostSlug(p.slug + '-copy'), id);
+    return row && row.id;
+  }
+  const adminOnly = (req, res) => {
+    if (req.user.role === 'admin') return true;
+    flash(req, 'err', 'Only admins can clone or delete posts.');
+    res.redirect('/admin/posts');
+    return false;
+  };
+
   app.post('/admin/posts', withUpload('cover', (req, res) => savePost(req, res, null)));
   app.post('/admin/posts/bulk', async (req, res) => {
     const ids = intIds(req.body.ids);
     const action = String(req.body.action || '');
-    if (!ids.length) { flash(req, 'err', 'Select at least one post.'); return res.redirect('/admin/posts'); }
+    const back = req.get('referer') && /\/admin\/posts/.test(req.get('referer')) ? req.get('referer') : '/admin/posts';
+    if (!ids.length) { flash(req, 'err', 'Select at least one post.'); return res.redirect(back); }
     const list = ids.map(() => '?').join(',');
+    if (action === 'edit') {
+      if (ids.length !== 1) { flash(req, 'err', 'Select exactly one post to edit.'); return res.redirect(back); }
+      return res.redirect(`/admin/posts/${ids[0]}/edit`);
+    }
     if (action.startsWith('status:') && POST_STATUSES.includes(action.slice(7))) {
       await run(`UPDATE posts SET status = ?, updated_at = now() WHERE id IN (${list})`, action.slice(7), ...ids);
-    } else if (action === 'clone') {
-      for (const id of ids) {
-        const p = await get('SELECT slug FROM posts WHERE id = ?', id);
-        if (p) await run(`INSERT INTO posts (slug, title, excerpt, body, category, cover, status)
-          SELECT ?, title || ' (copy)', excerpt, body, category, cover, 'draft' FROM posts WHERE id = ?`, await uniquePostSlug(p.slug + '-copy'), id);
-      }
-    } else if (action === 'delete' && req.user.role === 'admin') {
+      flash(req, 'ok', `Set ${ids.length} post${ids.length === 1 ? '' : 's'} to ${action.slice(7)}.`);
+      return res.redirect(back);
+    }
+    if (action === 'clone') {
+      if (!adminOnly(req, res)) return;
+      let last = null;
+      for (const id of ids) last = await clonePost(id);
+      if (ids.length === 1 && last) { flash(req, 'ok', 'Cloned as a draft.'); return res.redirect(`/admin/posts/${last}/edit`); }
+      flash(req, 'ok', `Cloned ${ids.length} posts as drafts.`);
+      return res.redirect('/admin/posts');
+    }
+    if (action === 'delete') {
+      if (!adminOnly(req, res)) return;
       await run(`DELETE FROM posts WHERE id IN (${list})`, ...ids);
-    } else { flash(req, 'err', action === 'delete' ? 'Only admins can delete.' : 'Pick an action.'); return res.redirect('/admin/posts'); }
-    flash(req, 'ok', `Updated ${ids.length} post${ids.length === 1 ? '' : 's'}.`);
+      flash(req, 'ok', `Deleted ${ids.length} post${ids.length === 1 ? '' : 's'}.`);
+      return res.redirect('/admin/posts');
+    }
+    flash(req, 'err', 'Pick an action.');
+    res.redirect(back);
+  });
+  app.post('/admin/posts/:id/clone', async (req, res) => {
+    if (!adminOnly(req, res)) return;
+    const id = await clonePost(parseInt(req.params.id, 10) || 0);
+    if (!id) return notFound(res);
+    flash(req, 'ok', 'Cloned as a draft.');
+    res.redirect(`/admin/posts/${id}/edit`);
+  });
+  app.post('/admin/posts/:id/delete', async (req, res) => {
+    if (!adminOnly(req, res)) return;
+    await run('DELETE FROM posts WHERE id = ?', parseInt(req.params.id, 10) || 0);
+    flash(req, 'ok', 'Post deleted.');
     res.redirect('/admin/posts');
   });
   app.post('/admin/posts/:id', withUpload('cover', async (req, res) => {

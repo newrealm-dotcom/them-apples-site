@@ -1,25 +1,62 @@
 <%- include('_top') %>
-<div class="admin-sec-head"><div><h2>Blog posts</h2><p class="muted">Write stories, guides and tips. Published posts appear on the blog; drafts stay here. Our Faves are managed separately.</p></div><a class="btn btn-red" href="/admin/posts/new">New post</a></div>
-<% if (!posts.length) { %><div class="empty">No posts yet. <a href="/admin/posts/new">Write the first one</a>.</div><% } else { %>
-<form method="post" action="/admin/posts/bulk" class="admin-bulk">
+<div class="admin-sec-head">
+  <div><h2>Blog posts</h2><p class="muted">Write updates, stories and tips. Published posts appear on /blog. Our Faves are managed under Our Faves.<% if (isAdminRole) { %> Select one or many to edit status, clone or delete.<% } %></p></div>
+  <a class="btn btn-red btn-small" href="/admin/posts/new">New post</a>
+</div>
+<% if (!posts.length) { %>
+  <div class="empty"><p>No posts yet.</p><a class="btn btn-red" href="/admin/posts/new">Write the first one</a></div>
+<% } else { %>
+<form method="post" action="/admin/posts/bulk" class="admin-posts" data-post-bulk>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input type="hidden" name="action" value="">
   <div class="admin-bulk-bar">
-    <label class="check"><input type="checkbox" data-select-all> Select all</label>
-    <select name="action" aria-label="Bulk action" required><option value="">Choose an action…</option><option value="status:published">Publish</option><option value="status:draft">Move to drafts</option><option value="clone">Clone as draft</option><% if (isAdminRole) { %><option value="delete">Delete</option><% } %></select>
-    <button class="btn btn-red">Apply</button><span class="muted" data-selected-count></span>
+    <label class="admin-check"><input type="checkbox" data-select-all> <span>Select all</span></label>
+    <span class="muted" data-selected-count data-empty-text="Select rows for bulk actions">Select rows for bulk actions</span>
+    <div class="admin-bulk-actions">
+      <button type="button" class="btn btn-ghost btn-small" data-bulk="edit" data-needs="one" disabled>Edit</button>
+      <label class="admin-bulk-status"><span class="sr">Set status</span>
+        <select data-bulk-status data-needs="some" disabled>
+          <option value="" selected disabled>Set status…</option>
+          <option value="draft">Draft</option>
+          <option value="published">Published</option>
+        </select>
+      </label>
+      <% if (isAdminRole) { %>
+        <button type="button" class="btn btn-ghost btn-small" data-bulk="clone" data-needs="some" disabled>Clone</button>
+        <button type="button" class="btn btn-danger btn-small" data-bulk="delete" data-needs="some" disabled>Delete</button>
+      <% } %>
+    </div>
   </div>
-  <ul class="admin-list">
-    <% posts.forEach(function(p){ var cat = blogCategories.find(function(c){ return c.slug === p.category; }); %>
-      <li>
-        <input type="checkbox" name="ids" value="<%= p.id %>" aria-label="Select <%= p.title %>">
-        <% if (p.cover) { %><img class="admin-list-img" src="<%= p.cover %>" alt=""><% } else { %><span class="admin-list-img admin-ph" aria-hidden="true">📝</span><% } %>
-        <div class="admin-list-main"><a href="/admin/posts/<%= p.id %>/edit"><b><%= p.title %></b></a>
-          <span class="muted small"><span class="status status-<%= p.status %>"><%= p.status %></span><% if (cat) { %> · <%= cat.name %><% } %> · <%= p.status === 'published' ? 'published ' + fmtDate(p.created_at) : 'updated ' + fmtDate(p.updated_at) %></span></div>
-        <span class="admin-row-actions"><a class="btn btn-ghost" href="/admin/posts/<%= p.id %>/edit">Edit</a><% if (p.status === 'published') { %><a class="btn btn-ghost" href="/blog/<%= p.slug %>">View</a><% } %></span>
+  <ul class="admin-post-rows">
+    <% posts.forEach(function(p){ var view = p.status === 'published' && !p.scheduled ? '/blog/' + p.slug : ''; %>
+      <li class="admin-post-row">
+        <label class="admin-check row-check"><input type="checkbox" name="ids" value="<%= p.id %>" aria-label="Select <%= p.title %>"></label>
+        <div class="admin-row-main">
+          <a href="<%= view || '/admin/posts/' + p.id + '/edit' %>" class="admin-row-thumb<%= p.cover ? '' : ' is-empty' %>" tabindex="-1" aria-hidden="true"><% if (p.cover) { %><img src="<%= p.cover %>" alt="" width="144" height="108" loading="lazy"><% } %></a>
+          <div class="admin-row-copy">
+            <h3><a href="<%= view || '/admin/posts/' + p.id + '/edit' %>"><%= p.title %></a></h3>
+            <p><span class="status status-<%= p.status %>"><%= p.scheduled ? 'scheduled' : p.status %></span> · <%= p.detail %></p>
+          </div>
+        </div>
+        <div class="admin-row-actions">
+          <a class="btn btn-ghost btn-small" href="/admin/posts/<%= p.id %>/edit">Edit</a>
+          <% if (view) { %><a class="btn btn-ghost btn-small" href="<%= view %>">View</a><% } %>
+          <% if (isAdminRole) { %>
+            <button class="btn btn-ghost btn-small" formaction="/admin/posts/<%= p.id %>/clone" formnovalidate>Clone</button>
+            <button class="btn btn-danger btn-small" formaction="/admin/posts/<%= p.id %>/delete" formnovalidate data-confirm="Delete “<%= p.title %>” permanently? This can’t be undone.">Delete</button>
+          <% } %>
+        </div>
       </li>
     <% }) %>
   </ul>
 </form>
-<%- include('_pager', { base: '/admin/posts', extra: {} }) %>
+<% if (pages > 1) { %>
+<nav class="admin-pager-simple" aria-label="Blog posts pages">
+  <% if (page > 1) { %><a class="btn btn-ghost btn-small" href="<%= page === 2 ? '/admin/posts' : '/admin/posts?page=' + (page - 1) %>">Previous</a><% } else { %><span class="btn btn-ghost btn-small" aria-disabled="true">Previous</span><% } %>
+  <span class="admin-pager-status">Page <%= page %> of <%= pages %></span>
+  <% if (page < pages) { %><a class="btn btn-ghost btn-small" href="/admin/posts?page=<%= page + 1 %>">Next</a><% } else { %><span class="btn btn-ghost btn-small" aria-disabled="true">Next</span><% } %>
+</nav>
 <% } %>
+<% } %>
+<script src="/static/js/admin-posts.js" defer></script>
 <%- include('_bottom') %>
