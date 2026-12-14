@@ -135,6 +135,9 @@ ALTER TABLE faves ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'publish
 ALTER TABLE faves ADD COLUMN IF NOT EXISTS sort INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT '';
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ;
+UPDATE posts SET category = 'varieties' WHERE category = '' AND slug = 'which-apple-for-which-job-a-no-nonsense-field-guide';
+UPDATE posts SET category = 'kitchen-tests' WHERE category = '' AND slug = 'how-to-keep-cut-apples-from-browning';
+UPDATE posts SET category = 'orchard-trips' WHERE category = '' AND slug = 'a-weekend-at-the-cider-mill';
 
 CREATE TABLE IF NOT EXISTS scores (
   id SERIAL PRIMARY KEY,
