@@ -7,13 +7,17 @@ const sanitizeHtml = require('sanitize-html');
 const SANITIZE = {
   allowedTags: ['p', 'br', 'h2', 'h3', 'h4', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'a', 'ul', 'ol', 'li',
     'blockquote', 'img', 'figure', 'figcaption', 'hr', 'code', 'pre', 'span', 'div', 'table', 'thead', 'tbody', 'tr', 'th', 'td',
-    'iframe', 'video', 'source'],
+    'iframe', 'video', 'source', 'style'],
+  // <style> blocks are kept so staff can style things like a table inside a post. Only editors and admins can write post bodies.
+  allowVulnerableTags: true,
   allowedAttributes: {
     a: ['href', 'title', 'target', 'rel'],
     img: ['src', 'alt', 'title', 'width', 'height', 'loading'],
     iframe: ['src', 'width', 'height', 'title', 'allow', 'allowfullscreen', 'frameborder', 'class'],
     video: ['src', 'controls', 'poster', 'width', 'height', 'playsinline', 'muted', 'loop', 'class'],
     source: ['src', 'type'],
+    th: ['scope', 'colspan', 'rowspan'],
+    td: ['colspan', 'rowspan'],
     '*': ['class']
   },
   allowedSchemes: ['http', 'https', 'mailto'],
@@ -65,7 +69,7 @@ function markdownToHtml(body) {
   return out.join('\n');
 }
 
-const looksLikeHtml = s => /^\s*<(p|h[1-6]|ul|ol|blockquote|figure|div|img|table|pre|hr|iframe|video)\b/i.test(String(s || ''));
+const looksLikeHtml = s => /^\s*<(p|h[1-6]|ul|ol|blockquote|figure|div|img|table|pre|hr|iframe|video|style)\b/i.test(String(s || ''));
 
 function renderPostBody(body) {
   return sanitizeHtml(looksLikeHtml(body) ? String(body) : markdownToHtml(body), SANITIZE);

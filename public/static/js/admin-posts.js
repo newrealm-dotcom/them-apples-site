@@ -98,11 +98,34 @@
   const editor = $('[data-editor]', form), visual = $('[data-visual]', editor), code = $('[data-code]', editor);
   let mode = 'visual';
   document.execCommand('defaultParagraphSeparator', false, 'p');
-  const syncToCode = () => { if (mode === 'visual') code.value = visual.innerHTML.trim(); };
+  // <style> blocks stay out of the Visual editor (there they'd restyle the admin page and are easy to delete by accident).
+  // They're held here, kept at the top of the saved HTML, and edited in Code view.
+  let styleBlocks = '';
+  const styleNote = document.createElement('p');
+  styleNote.className = 'hint wysiwyg-style-note';
+  styleNote.hidden = true;
+  visual.parentNode.insertBefore(styleNote, visual);
+  const pullStyles = el => {
+    const found = [...el.querySelectorAll('style')];
+    styleBlocks = found.map(n => n.outerHTML).join('\n');
+    found.forEach(n => n.remove());
+    styleNote.textContent = found.length ? `This post has ${found.length === 1 ? 'a <style> block' : found.length + ' <style> blocks'}. It's kept when you save. Switch to Code to edit it.` : '';
+    styleNote.hidden = !found.length || mode === 'code';
+  };
+  const visualHtml = () => (styleBlocks ? styleBlocks + '\n' : '') + visual.innerHTML.trim();
+  pullStyles(visual);
+  code.value = visualHtml();
+  const syncToCode = () => { if (mode === 'visual') code.value = visualHtml(); };
   const setMode = m => {
     if (m === mode) return;
-    if (m === 'code') { code.value = visual.innerHTML.trim(); code.hidden = false; visual.hidden = true; }
-    else { visual.innerHTML = code.value; visual.hidden = false; code.hidden = true; }
+    if (m === 'code') { code.value = visualHtml(); code.hidden = false; visual.hidden = true; styleNote.hidden = true; }
+    else {
+      const tmp = document.createElement('template');
+      tmp.innerHTML = code.value;
+      mode = m; pullStyles(tmp.content);
+      visual.innerHTML = ''; visual.appendChild(tmp.content);
+      visual.hidden = false; code.hidden = true;
+    }
     mode = m;
     $$('[data-mode]', editor).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
     $$('.wysiwyg-toolbar button', editor).forEach(b => { b.disabled = m === 'code'; });
