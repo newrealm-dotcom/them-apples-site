@@ -13,6 +13,7 @@ module.exports = function mountAdmin(app, h) {
   // ---------- access ----------
   function requireStaff(req, res, next) {
     if (req.user && req.user.isStaff) return next();
+    if (req.user && req.user.needsMfa) return res.redirect(`/login/mfa?next=${encodeURIComponent(req.method === 'GET' ? req.originalUrl : '/admin')}`);
     if (!req.user && req.method === 'GET') return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
     return notFound(res);
   }

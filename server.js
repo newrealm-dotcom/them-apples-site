@@ -82,7 +82,12 @@ app.use(async (req, res, next) => {
     : null;
   if (req.session.userId && !user) req.session.userId = null;
   req.user = user || null;
-  if (req.user) req.user.isStaff = req.user.role === 'admin' || req.user.role === 'editor';
+  if (req.user) {
+    const staffRole = req.user.role === 'admin' || req.user.role === 'editor';
+    // admins and editors must pass the authenticator step before they get staff powers
+    req.user.needsMfa = staffRole && !req.session.mfaOk;
+    req.user.isStaff = staffRole && !req.user.needsMfa;
+  }
   res.locals.user = req.user;
   res.locals.csrf = req.session.csrf;
   res.locals.path = req.path;
@@ -430,45 +435,7 @@ app.get('/terms', (req, res) => res.render('legal', { title: 'Terms of Use', kin
 app.get('/policy', (req, res) => res.render('legal', { title: 'Privacy Policy', kind: 'policy' }));
 
 // ---------- auth ----------
-app.get('/login', (req, res) => {
-  if (req.user) return res.redirect('/profile');
-  const join = req.query.intent === 'join';
-  res.render('login', { title: join ? 'Join the orchard' : 'Log in', intent: join ? 'join' : 'login', next: safeNext(req.query.next), error: null, form: {} });
-});
-
-app.post('/login', async (req, res) => {
-  const id = String(req.body.email || '').trim();
-  const password = String(req.body.password || '');
-  const next = safeNext(req.body.next);
-  const user = await get('SELECT * FROM users WHERE lower(email) = lower(?) OR lower(username) = lower(?)', id, id);
-  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
-    return res.status(401).render('login', { title: 'Log in', intent: 'login', next, error: 'That email and password don’t match.', form: { email: id } });
-  }
-  req.session.userId = user.id;
-  res.cookie('ha', '1', { maxAge: 365 * 864e5, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' });
-  flash(req, 'ok', `Welcome back, ${user.username}!`);
-  res.redirect(next);
-});
-
-app.post('/join', async (req, res) => {
-  const email = String(req.body.email || '').trim().toLowerCase();
-  const username = String(req.body.username || '').trim();
-  const password = String(req.body.password || '');
-  const next = safeNext(req.body.next);
-  let error = null;
-  if (!EMAIL_RE.test(email)) error = 'Enter a valid email address.';
-  else if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) error = 'Usernames are 3 to 24 letters, numbers or underscores.';
-  else if (password.length < 8) error = 'Passwords need at least 8 characters.';
-  else if (await get('SELECT 1 FROM users WHERE lower(email) = ?', email)) error = 'There’s already an account with that email. Try logging in.';
-  else if (await get('SELECT 1 FROM users WHERE lower(username) = lower(?)', username)) error = 'That username is taken.';
-  if (error) return res.status(400).render('login', { title: 'Join the orchard', intent: 'join', next, error, form: { email, username } });
-  const row = await get('INSERT INTO users (email, username, password_hash) VALUES (?, ?, ?) RETURNING id', email, username, bcrypt.hashSync(password, 10));
-  if (req.body.newsletter) await run("INSERT INTO subscribers (email, source) VALUES (?, 'join') ON CONFLICT DO NOTHING", email);
-  req.session.userId = row.id;
-  res.cookie('ha', '1', { maxAge: 365 * 864e5, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' });
-  flash(req, 'ok', `Welcome to the orchard, ${username}! Every recipe is unlocked now.`);
-  res.redirect(next);
-});
+require('./auth')(app, { flash, safeNext, turnstileOk, siteUrl: SITE_URL });
 
 app.post('/logout', (req, res) => {
   req.session = null;

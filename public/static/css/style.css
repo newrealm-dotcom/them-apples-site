@@ -1039,3 +1039,34 @@ article.blog-post { padding-top: 25px; }
 .post-json-attached { display: flex; align-items: center; gap: 12px; }
 .post-json-attached[hidden] { display: none; }
 .post-editor-actions { display: flex; gap: 10px; flex-wrap: wrap; padding-top: 6px; }
+
+/* ======================================================================
+   Sign in — works like Totally Gone Bananas
+   ====================================================================== */
+.wrap.login { max-width: 600px; padding-bottom: 3rem; }
+.login-hero-stack { width: min(100%, 600px); margin: 1.5rem auto 0; }
+.login-hero { width: 100%; height: auto; display: block; margin: 0 auto; }
+.login-hero-ph { aspect-ratio: 3 / 2; display: grid; place-content: center; gap: 6px; text-align: center; border: 3px dashed var(--line); border-radius: var(--radius); background: repeating-linear-gradient(45deg, var(--cream-2), var(--cream-2) 14px, var(--surface) 14px, var(--surface) 28px); color: var(--muted); }
+.login-hero-ph span { font: 1.6rem var(--script); color: var(--text); }
+.login .page-head { padding: 1.4rem 0 1rem; }
+.login .page-head h1 { font-family: var(--script); font-weight: 400; font-size: clamp(2.3rem, 6vw, 3.2rem); margin: 0 0 .5rem; }
+.login .lede { max-width: 34rem; font-size: 1.08rem; }
+.login .panel { background: var(--cream-2); border: 3px solid var(--line); border-radius: 28px; padding: 1.3rem 1.4rem 1.4rem; box-shadow: 6px 6px 0 var(--line); margin-top: 1rem; }
+.login .panel h2 { font-size: 1.7rem; margin: 0 0 .3rem; }
+.login .panel .stack { display: grid; gap: 14px; }
+.login .f { display: grid; gap: 6px; }
+.login .f label { font-weight: 800; }
+.login .f-err { margin: 0; color: #B3261E; font-weight: 800; }
+.login .hint { color: var(--muted); font-weight: 600; font-size: .92rem; margin: .3rem 0 0; }
+.login .btn { width: 100%; justify-content: center; }
+.login .linkbtn { justify-self: center; text-align: center; color: var(--text); font-weight: 800; }
+.login-alt { margin: .2rem 0 0; text-align: center; font-size: .88rem; }
+.login-alt a { color: var(--muted); font-weight: 700; }
+.welcome-steps { list-style: none; margin: .9rem 0 0; padding: 0; display: grid; gap: .7rem; counter-reset: ws; }
+.welcome-steps li { padding: .8rem 1rem; border: 3px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--gold) 35%, var(--surface)); font-weight: 700; }
+.notice-inline { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; background: color-mix(in srgb, var(--gold) 35%, var(--surface)); color: var(--brown); border: 3px solid var(--line); border-radius: 18px; padding: 1rem; font-weight: 800; margin: 1.2rem 0 0; }
+.notice-inline.warn { background: var(--gold); }
+.turnstile-field { display: flex; justify-content: center; min-height: 65px; }
+.mfa-setup { display: grid; justify-items: center; gap: .4rem; text-align: center; }
+.mfa-setup img { border: 3px solid var(--line); border-radius: 14px; background: #fff; padding: 6px; }
+.mfa-secret code { font-size: 1.05rem; font-weight: 800; letter-spacing: .06em; word-break: break-all; }

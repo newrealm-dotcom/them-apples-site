@@ -1,31 +1,70 @@
 <%- include('partials/head') %>
-<section class="wrap narrow section auth">
-  <img src="/static/img/logo-small.png" alt="" width="96" height="96">
-  <div class="tabs" role="tablist">
-    <a role="tab" aria-selected="<%= intent === 'join' %>" href="/login?intent=join&next=<%= encodeURIComponent(next) %>">Join free</a>
-    <a role="tab" aria-selected="<%= intent === 'login' %>" href="/login?next=<%= encodeURIComponent(next) %>">Log in</a>
+<div class="wrap narrow login">
+  <div class="login-hero-stack">
+    <%# IMAGE PLACEHOLDER: replace with <img class="login-hero" src="/static/img/login.webp" alt="" width="1200" height="800"> %>
+    <div class="login-hero-ph" role="img" aria-label="Image coming soon"><span>Image goes here</span><small>Login banner, about 1200 × 800</small></div>
   </div>
-  <% if (error) { %><div class="notice notice-err" role="alert"><%= error %></div><% } %>
-  <% if (intent === 'join') { %>
-    <h1>Join the orchard</h1>
-    <ul class="perks"><li>Unlock every members-only recipe</li><li>Save favorites to your orchard</li><li>Rate recipes and share tips</li><li>Submit your own recipes</li></ul>
-    <form method="post" action="/join" class="stack">
-      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="next" value="<%= next %>">
-      <label>Email<input type="email" name="email" required autocomplete="email" value="<%= form.email || '' %>"></label>
-      <label>Username<input name="username" required pattern="[A-Za-z0-9_]{3,24}" autocomplete="username" value="<%= form.username || '' %>"></label>
-      <label>Password <small>At least 8 characters</small><input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
-      <label class="check"><input type="checkbox" name="newsletter" checked> Send me the newsletter</label>
-      <button class="btn btn-red">Create my free account</button>
-      <p class="muted small">By joining you agree to our <a href="/terms">Terms</a> and <a href="/policy">Privacy Policy</a>.</p>
-    </form>
+
+  <% if (step === 'code') { %>
+    <div class="panel stack">
+      <div>
+        <h2>Check your email</h2>
+        <p>We sent a message to <b><%= email %></b>. Open it to sign in. A new account lands on your orchard. You can also enter the code from that email below.</p>
+        <ol class="welcome-steps">
+          <li>Open the email and tap the link.</li>
+          <li>Your profile opens so you can save a recipe and rate what you bake.</li>
+        </ol>
+      </div>
+      <form method="post" action="/login/code" class="stack" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="next" value="<%= next %>"><input type="hidden" name="email" value="<%= email %>">
+        <div class="f">
+          <label for="otp">One-time code</label>
+          <input id="otp" name="code" class="field" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="8" autofocus<%- error ? ' aria-invalid="true"' : '' %>>
+        </div>
+        <% if (error) { %><p class="f-err" role="alert"><%= error %></p><% } %>
+        <button class="btn btn-red" type="submit">Confirm and continue</button>
+      </form>
+      <a class="linkbtn" href="/login?next=<%= encodeURIComponent(next) %>">Use a different email</a>
+    </div>
   <% } else { %>
-    <h1>Welcome back</h1>
-    <form method="post" action="/login" class="stack">
-      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="next" value="<%= next %>">
-      <label>Email or username<input name="email" required autocomplete="username" value="<%= form.email || '' %>"></label>
-      <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
-      <button class="btn btn-red">Log in</button>
-    </form>
+    <div class="page-head" style="text-align:center">
+      <h1>Come on in</h1>
+      <p class="lede" style="margin-inline:auto"><%= lede %></p>
+    </div>
+    <% if (failed) { %><p class="notice-inline warn" role="alert">That sign-in link didn’t work or has expired. Request a new one below, or enter the one-time code from the email.</p><% } %>
+
+    <% if (mode === 'password') { %>
+      <div class="panel stack">
+        <form method="post" action="/login" class="stack" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="next" value="<%= next %>">
+          <div class="f"><label for="pw-id">Email or username</label><input id="pw-id" class="field" name="email" required autocomplete="username" value="<%= email %>"></div>
+          <div class="f"><label for="pw">Password</label><input id="pw" class="field" type="password" name="password" required autocomplete="current-password"></div>
+          <% if (error) { %><p class="f-err" role="alert"><%= error %></p><% } %>
+          <button class="btn btn-red" type="submit">Sign in</button>
+        </form>
+        <a class="linkbtn" href="/login?next=<%= encodeURIComponent(next) %>">Email me a sign-in link instead</a>
+      </div>
+    <% } else { %>
+      <div class="panel stack">
+        <form method="post" action="/login/email" class="stack" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="next" value="<%= next %>"><input type="hidden" name="intent" value="<%= intent || '' %>">
+          <div class="f">
+            <label for="email">Email</label>
+            <input id="email" class="field" type="email" name="email" autocomplete="email" value="<%= email %>"<%- error ? ' aria-invalid="true"' : '' %>>
+          </div>
+          <% if (error) { %><p class="f-err" role="alert"><%= error %></p><% } %>
+          <% if (turnstileSiteKey) { %><div class="turnstile-field"><div class="cf-turnstile" data-sitekey="<%= turnstileSiteKey %>" data-theme="light" data-action="login"></div></div><% } %>
+          <button class="btn btn-red" type="submit" data-sending-label="Sending…"><%= submitLabel %></button>
+        </form>
+        <p class="hint"><%= hasAccount ? 'No password needed. We’ll email you a sign-in link.' : 'No password needed. New here? The same link creates your free orchard.' %></p>
+        <p class="login-alt"><a href="/login?password=1&next=<%= encodeURIComponent(next) %>">Sign in with a password</a></p>
+      </div>
+    <% } %>
   <% } %>
-</section>
+</div>
+<script>
+  document.querySelectorAll('.login form').forEach(function (f) {
+    f.addEventListener('submit', function () { var b = f.querySelector('[data-sending-label]'); if (b) { b.disabled = true; b.textContent = b.dataset.sendingLabel; } });
+  });
+</script>
 <%- include('partials/foot') %>

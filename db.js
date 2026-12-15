@@ -154,6 +154,27 @@ ALTER TABLE posts ADD COLUMN IF NOT EXISTS meta_description TEXT NOT NULL DEFAUL
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS categories TEXT NOT NULL DEFAULT '';
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS tags TEXT NOT NULL DEFAULT '';
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS head_json TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS login_codes (
+  id SERIAL PRIMARY KEY,
+  email TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  link_hash TEXT NOT NULL UNIQUE,
+  next TEXT NOT NULL DEFAULT '/profile',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS login_codes_email ON login_codes (lower(email), created_at);
+CREATE TABLE IF NOT EXISTS auth_attempts (
+  id SERIAL PRIMARY KEY,
+  bucket TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS auth_attempts_bucket ON auth_attempts (bucket, created_at);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT NOT NULL DEFAULT 0;
 UPDATE posts SET category = 'varieties' WHERE category = '' AND slug = 'which-apple-for-which-job-a-no-nonsense-field-guide';
 UPDATE posts SET category = 'kitchen-tests' WHERE category = '' AND slug = 'how-to-keep-cut-apples-from-browning';
 UPDATE posts SET category = 'orchard-trips' WHERE category = '' AND slug = 'a-weekend-at-the-cider-mill';
@@ -171,11 +192,19 @@ CREATE TABLE IF NOT EXISTS scores (
 async function ensureAdmin() {
   const pw = process.env.ADMIN_PASSWORD;
   if (!pw) return;
+  // the admin signs in by email too: keep OrchardKeeper on the admin's address (unless another account already uses it)
+  const adminEmail = (process.env.ADMIN_EMAIL || 'newrealmprint@gmail.com').trim().toLowerCase();
+  try {
+    await getDriver().query(`UPDATE users SET email = $1 WHERE lower(username) = 'orchardkeeper' AND lower(email) <> $1
+      AND NOT EXISTS (SELECT 1 FROM users u2 WHERE lower(u2.email) = $1 AND lower(u2.username) <> 'orchardkeeper')`, [adminEmail]);
+  } catch (e) { console.error('Could not set admin email', e.message); }
+  // lost authenticator? set ADMIN_MFA_RESET=1 in Vercel, redeploy, sign in, set it up again, then remove the variable
+  if (process.env.ADMIN_MFA_RESET === '1') await getDriver().query("UPDATE users SET totp_secret = '', totp_enabled = 0 WHERE lower(username) = 'orchardkeeper'");
   const bcrypt = require('bcryptjs');
   const q = (t, p) => getDriver().query(toPg(t), p).then(r => r.rows);
   const [admin] = await q("SELECT id, password_hash FROM users WHERE lower(username) = 'orchardkeeper'");
   if (!admin) {
-    const email = (process.env.ADMIN_EMAIL || 'admin@example.com').toLowerCase();
+    const email = adminEmail;
     const [row] = await q(`INSERT INTO users (email, username, password_hash, is_admin, role, bio) VALUES (?, 'OrchardKeeper', ?, 1, 'admin', ?)
       ON CONFLICT DO NOTHING RETURNING id`, [email, bcrypt.hashSync(pw, 10), 'Head picker. Professional apple pusher.']);
     if (row) await q('UPDATE recipes SET author_id = ? WHERE author_id IS NULL AND status = ?', [row.id, 'published']);

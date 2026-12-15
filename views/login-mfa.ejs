@@ -1,0 +1,27 @@
+<%- include('partials/head') %>
+<div class="wrap narrow login">
+  <div class="page-head" style="text-align:center">
+    <h1><%= setup ? 'Set up your authenticator' : 'One more step' %></h1>
+    <p class="lede" style="margin-inline:auto"><%= setup ? 'Admins and editors use a second check. Scan this with an authenticator app (Google Authenticator, 1Password, Authy…), then enter the 6-digit code it shows.' : 'Enter the 6-digit code from your authenticator app.' %></p>
+  </div>
+  <div class="panel stack">
+    <% if (setup) { %>
+      <div class="mfa-setup">
+        <img src="<%= qr %>" alt="QR code for your authenticator app" width="220" height="220">
+        <p class="hint">Can’t scan? Add it by hand with this key:</p>
+        <p class="mfa-secret"><code><%= secret %></code></p>
+      </div>
+    <% } %>
+    <form method="post" action="/login/mfa" class="stack" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="next" value="<%= next %>">
+      <div class="f">
+        <label for="mfa-code">Authenticator code</label>
+        <input id="mfa-code" class="field" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" autofocus<%- error ? ' aria-invalid="true"' : '' %>>
+      </div>
+      <% if (error) { %><p class="f-err" role="alert"><%= error %></p><% } %>
+      <button class="btn btn-red" type="submit"><%= setup ? 'Turn on and continue' : 'Verify and continue' %></button>
+    </form>
+    <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linkbtn" type="submit">Sign out</button></form>
+  </div>
+</div>
+<%- include('partials/foot') %>
