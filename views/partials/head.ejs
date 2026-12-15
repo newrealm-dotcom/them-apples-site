@@ -29,7 +29,7 @@
           <a href="/recipes"<%- path.startsWith('/recipes') && path !== '/recipes/new' ? ' aria-current="page"' : '' %>>Recipes</a>
           <a href="/blog"<%- cur('/blog') %>>Blog</a>
           <a href="/our-faves"<%- cur('/our-faves') %>>Our Faves</a>
-          <a href="/merch"<%- cur('/merch') %>>Merch</a>
+          <a href="https://store.howyoulikethemapples.com/" target="_blank" rel="noopener">Merch</a>
           <a href="/about"<%- cur('/about', true) %>>About</a>
           <% if (user) { %><a href="/profile"<%- cur('/profile') %>>My Orchard</a><% } %>
           <% if (user && user.isStaff) { %><a href="/admin"<%- cur('/admin') %>>Admin</a><% } %>
@@ -49,7 +49,7 @@
           <a href="/our-faves"<%- cur('/our-faves') %>>Our Faves</a>
         </div>
       </details>
-      <a href="/merch"<%- cur('/merch') %>>Merch</a>
+      <a href="https://store.howyoulikethemapples.com/" target="_blank" rel="noopener">Merch</a>
       <a href="/about"<%- cur('/about', true) %>>About</a>
     </nav>
     <a class="brand" href="/" aria-label="How You Like Them Apples, home"><img class="brand-logo-default" src="/static/img/logo.png" alt="" width="168" height="168"><img class="brand-logo-scroll" src="/static/img/sticky-logo.webp" alt="" width="95" height="95"></a>

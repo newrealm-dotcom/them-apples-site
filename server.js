@@ -460,7 +460,8 @@ app.get('/api/faves', async (req, res) => {
   res.json({ posts: rows.slice(0, limit).map(r => ({ ...faveCard(r), id: r.id })).filter(p => p.id !== skip), count: Math.min(rows.length, limit), hasMore: rows.length > limit });
 });
 app.get('/about', (req, res) => res.render('about', { title: 'About' }));
-app.get('/merch', (req, res) => res.render('merch', { title: 'Merch' }));
+// Merch lives on the WooCommerce store now; old /merch links go there
+app.get('/merch', (req, res) => res.redirect(301, 'https://store.howyoulikethemapples.com/'));
 app.get('/terms', (req, res) => res.render('legal', { title: 'Terms of Use', kind: 'terms' }));
 app.get('/policy', (req, res) => res.render('legal', { title: 'Privacy Policy', kind: 'policy' }));
 
