@@ -29,7 +29,7 @@ module.exports = function mountAdmin(app, h) {
       (SELECT COUNT(*)::int FROM recipes WHERE status = 'published') AS recipes,
       (SELECT COUNT(*)::int FROM recipes WHERE status = 'pending') AS pending,
       (SELECT COUNT(*)::int FROM recipes WHERE status = 'draft') AS drafts,
-      (SELECT COUNT(*)::int FROM posts) AS posts,
+      (SELECT COUNT(*)::int FROM posts WHERE NOT (category = 'our-faves' OR (',' || categories || ',') LIKE '%,our-faves,%')) AS posts,
       (SELECT COUNT(*)::int FROM posts WHERE category = 'our-faves' OR (',' || categories || ',') LIKE '%,our-faves,%') AS faves,
       (SELECT COUNT(*)::int FROM categories) AS categories,
       (SELECT COUNT(*)::int FROM blog_categories) AS "blogCategories",
@@ -298,9 +298,9 @@ module.exports = function mountAdmin(app, h) {
   async function postFormView(res, post, errors, back) {
     await loadCategories(true);
     const selectedCats = [...new Set([post.category, ...splitList(post.categories)].filter(Boolean))];
-    const faves = back === '/admin/our-faves';
+    const faves = back === '/admin/our-faves' || selectedCats.includes('our-faves');
     view(res, 'post-form', {
-      section: faves ? 'Our Faves' : 'Blog', post, errors: errors || [], back: faves ? back : '/admin/posts', faves,
+      section: faves ? 'Our Faves' : 'Blog', post, errors: errors || [], back: faves ? '/admin/our-faves' : '/admin/posts', faves,
       selectedCats, tagChoices: await postTagChoices(post), selectedTags: splitList(post.tags).map(normTag),
       bodyHtml: h.renderPostBody(post.body || ''),
       publishedLocal: toEasternLocal(post.created_at || new Date()),
@@ -336,9 +336,10 @@ module.exports = function mountAdmin(app, h) {
     view(res, 'posts', { posts, total, page, pages, ...locals });
   }
 
-  app.get('/admin/posts', (req, res) => postList(req, res, '', {
+  // the Blog list leaves out Our Faves posts; they're managed under Our Faves
+  app.get('/admin/posts', (req, res) => postList(req, res, `NOT ${FAVES_WHERE}`, {
     section: 'Blog', listBase: '/admin/posts', heading: 'Blog posts',
-    intro: 'Write updates, stories and tips. Published posts appear on /blog. To add a post to Our Faves, tick the Our Faves category.',
+    intro: 'Write updates, stories and tips. Published posts appear on /blog. Posts in the Our Faves category are listed under Our Faves instead.',
     newHref: '/admin/posts/new', newLabel: 'New post', emptyText: 'No posts yet.', emptyCta: 'Write the first one'
   }));
   app.get('/admin/our-faves', (req, res) => postList(req, res, FAVES_WHERE, {
@@ -446,7 +447,7 @@ module.exports = function mountAdmin(app, h) {
       return res.redirect(`/blog/${slug}`);
     }
     flash(req, 'ok', 'Draft saved.');
-    res.redirect(listFor(req));
+    res.redirect(cats.includes(FAVES_CATEGORY) ? '/admin/our-faves' : '/admin/posts');
   }
   async function uniquePostSlug(base) {
     let slug = base, i = 2;
