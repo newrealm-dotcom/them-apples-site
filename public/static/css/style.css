@@ -1100,7 +1100,7 @@ article.blog-post { padding-top: 25px; }
 .faves-hero-ph { aspect-ratio: 720 / 900; display: grid; place-content: center; gap: 6px; text-align: center; line-height: 1.3; border: 3px dashed var(--line); border-radius: var(--radius); background: repeating-linear-gradient(45deg, var(--cream-2), var(--cream-2) 14px, var(--surface) 14px, var(--surface) 28px); color: var(--muted); }
 .faves-hero-ph span { font: 1.6rem var(--script); color: var(--text); }
 @media (min-width: 901px) {
-  .faves-hero { grid-template-columns: 40% minmax(0, 1fr); align-items: end; column-gap: clamp(1.25rem, 3vw, 2.5rem); min-height: min(62vh, 36rem); padding-top: 20px; padding-bottom: 20px; margin-bottom: 0; }
+  .faves-hero { grid-template-columns: 40% minmax(0, 1fr); align-items: end; column-gap: clamp(1.25rem, 3vw, 2.5rem); min-height: 0; padding-top: 20px; padding-bottom: 20px; margin-bottom: 0; }
   .faves-hero-copy { align-self: center; }
   .faves-hero h1 { font-size: clamp(3.6rem, 6.8vw, 6rem); margin-bottom: .85rem; white-space: nowrap; }
   .faves-hero .lede { font-size: clamp(1.14rem, 1.55vw, 1.32rem); max-width: none; }
