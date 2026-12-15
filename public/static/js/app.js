@@ -75,6 +75,40 @@
     } catch (err) { f.submit(); }
   });
 
+  // recipes: split-flap count. Remembers the last count this visit (sessionStorage) and flips to the new one.
+  document.querySelectorAll('[data-flip-counter]').forEach(counter => {
+    const target = String(Math.max(0, parseInt(counter.dataset.value, 10) || 0));
+    const key = counter.dataset.persist;
+    if (!key) return;
+    let prev = null;
+    try { prev = sessionStorage.getItem(key); sessionStorage.setItem(key, target); } catch (e) { /* storage blocked */ }
+    if (prev == null || prev === target || !/^\d+$/.test(prev)) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const half = (pos, n) => `<span class="flip-digit-half flip-digit-${pos}"><span class="flip-digit-num">${n}</span></span>`;
+    const tile = n => `<span class="flip-digit">${half('top', n)}${half('bottom', n)}</span>`;
+    // start from the old number, then flip each changed digit (matched from the right)
+    const from = prev.padStart(target.length, ' ').slice(-target.length);
+    counter.innerHTML = [...target].map((d, i) => tile(from[i] === ' ' ? d : from[i])).join('');
+    if (reduce) { counter.innerHTML = [...target].map(tile).join(''); return; }
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      [...counter.children].forEach((el, i) => {
+        const was = from[i], now = target[i];
+        if (was === ' ' || was === now) return;
+        el.querySelector('.flip-digit-top .flip-digit-num').textContent = now;
+        const leaf = document.createElement('span');
+        leaf.className = 'flip-digit-leaf';
+        leaf.innerHTML = `<span class="flip-digit-leaf-front">${half('top', was)}</span><span class="flip-digit-leaf-back">${half('bottom', now)}</span>`;
+        el.classList.add('is-flipping');
+        el.appendChild(leaf);
+        leaf.addEventListener('animationend', e => {
+          if (e.animationName !== 'flip-digit-bottom') return;
+          el.querySelector(':scope > .flip-digit-bottom .flip-digit-num').textContent = now;
+          leaf.remove(); el.classList.remove('is-flipping');
+        });
+      });
+    }));
+  });
+
   // recipes: load more
   const more = $('#load-more');
   more?.addEventListener('click', async () => {

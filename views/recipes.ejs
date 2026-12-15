@@ -28,7 +28,18 @@
         <option value="<%= s[0] %>" <%= filters.sort === s[0] ? 'selected' : '' %>><%= s[1] %></option><% }) %></select>
     <button class="btn btn-red">Apply</button>
   </form>
-  <p class="muted"><%= total %> recipe<%= total === 1 ? '' : 's' %><% if (filters.q || filters.category || filters.tag) { %> · <a href="/recipes">Clear filters</a><% } %></p>
+  <% var filtered = !!(filters.q || filters.category || filters.tag); var noun = (total === 1 ? 'recipe' : 'recipes') + (filtered ? ' found' : ''); %>
+  <div class="result-bar">
+    <p aria-live="polite">
+      <span class="sr"><%= total %> <%= noun %></span>
+      <span aria-hidden="true" class="result-bar-count">
+        <%# split-flap digits, like Totally Gone Bananas; static/js/app.js flips them when the count changed since the last visit %>
+        <span class="flip-counter" data-flip-counter data-value="<%= total %>"<% if (!filtered) { %> data-persist="recipes-index-count"<% } %>><% String(total).split('').forEach(function(d){ %><span class="flip-digit"><span class="flip-digit-half flip-digit-top"><span class="flip-digit-num"><%= d %></span></span><span class="flip-digit-half flip-digit-bottom"><span class="flip-digit-num"><%= d %></span></span></span><% }) %></span>
+        <span><%= noun %></span>
+      </span>
+    </p>
+    <% if (filtered) { %><a class="btn btn-ghost btn-small" href="/recipes">Clear filters</a><% } %>
+  </div>
   <div class="grid" id="recipe-grid">
     <%- include('partials/card-list', { recipes: recipes, hasMore: hasMore, page: page }) %>
   </div>
