@@ -1,14 +1,15 @@
 <%- include('_top') %>
 <div class="admin-sec-head">
-  <div><h2>Blog posts</h2><p class="muted">Write updates, stories and tips. Published posts appear on /blog. To add a post to Our Faves, tick the Our Faves category.<% if (isAdminRole) { %> Select one or many to edit status, clone or delete.<% } %></p></div>
-  <a class="btn btn-red btn-small" href="/admin/posts/new">New post</a>
+  <div><h2><%= heading %></h2><p class="muted"><%= intro %><% if (isAdminRole) { %> Select one or many to edit status, clone or delete.<% } %></p></div>
+  <a class="btn btn-red btn-small" href="<%= newHref %>"><%= newLabel %></a>
 </div>
 <% if (!posts.length) { %>
-  <div class="empty"><p>No posts yet.</p><a class="btn btn-red" href="/admin/posts/new">Write the first one</a></div>
+  <div class="empty"><p><%= emptyText %></p><a class="btn btn-red" href="<%= newHref %>"><%= emptyCta %></a></div>
 <% } else { %>
 <form method="post" action="/admin/posts/bulk" class="admin-posts" data-post-bulk>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <input type="hidden" name="action" value="">
+  <input type="hidden" name="back" value="<%= listBase %>">
   <div class="admin-bulk-bar">
     <label class="admin-check"><input type="checkbox" data-select-all> <span>Select all</span></label>
     <span class="muted" data-selected-count data-empty-text="Select rows for bulk actions">Select rows for bulk actions</span>
@@ -28,18 +29,18 @@
     </div>
   </div>
   <ul class="admin-post-rows">
-    <% posts.forEach(function(p){ var view = p.status === 'published' && !p.scheduled ? '/blog/' + p.slug : ''; %>
+    <% var fromQ = listBase === '/admin/our-faves' ? '?from=faves' : ''; posts.forEach(function(p){ var view = p.status === 'published' && !p.scheduled ? '/blog/' + p.slug : ''; var edit = '/admin/posts/' + p.id + '/edit' + fromQ; %>
       <li class="admin-post-row">
         <label class="admin-check row-check"><input type="checkbox" name="ids" value="<%= p.id %>" aria-label="Select <%= p.title %>"></label>
         <div class="admin-row-main">
-          <a href="<%= view || '/admin/posts/' + p.id + '/edit' %>" class="admin-row-thumb<%= p.cover ? '' : ' is-empty' %>" tabindex="-1" aria-hidden="true"><% if (p.cover) { %><img src="<%= p.cover %>" alt="" width="144" height="108" loading="lazy"><% } %></a>
+          <a href="<%= view || edit %>" class="admin-row-thumb<%= p.cover ? '' : ' is-empty' %>" tabindex="-1" aria-hidden="true"><% if (p.cover) { %><img src="<%= p.cover %>" alt="" width="144" height="108" loading="lazy"><% } %></a>
           <div class="admin-row-copy">
-            <h3><a href="<%= view || '/admin/posts/' + p.id + '/edit' %>"><%= p.title %></a></h3>
+            <h3><a href="<%= view || edit %>"><%= p.title %></a></h3>
             <p><span class="status status-<%= p.status %>"><%= p.scheduled ? 'scheduled' : p.status %></span> · <%= p.detail %></p>
           </div>
         </div>
         <div class="admin-row-actions">
-          <a class="btn btn-ghost btn-small" href="/admin/posts/<%= p.id %>/edit">Edit</a>
+          <a class="btn btn-ghost btn-small" href="<%= edit %>">Edit</a>
           <% if (view) { %><a class="btn btn-ghost btn-small" href="<%= view %>">View</a><% } %>
           <% if (isAdminRole) { %>
             <button class="btn btn-ghost btn-small" formaction="/admin/posts/<%= p.id %>/clone" formnovalidate>Clone</button>
@@ -51,10 +52,10 @@
   </ul>
 </form>
 <% if (pages > 1) { %>
-<nav class="admin-pager-simple" aria-label="Blog posts pages">
-  <% if (page > 1) { %><a class="btn btn-ghost btn-small" href="<%= page === 2 ? '/admin/posts' : '/admin/posts?page=' + (page - 1) %>">Previous</a><% } else { %><span class="btn btn-ghost btn-small" aria-disabled="true">Previous</span><% } %>
+<nav class="admin-pager-simple" aria-label="<%= heading %> pages">
+  <% if (page > 1) { %><a class="btn btn-ghost btn-small" href="<%= page === 2 ? listBase : listBase + '?page=' + (page - 1) %>">Previous</a><% } else { %><span class="btn btn-ghost btn-small" aria-disabled="true">Previous</span><% } %>
   <span class="admin-pager-status">Page <%= page %> of <%= pages %></span>
-  <% if (page < pages) { %><a class="btn btn-ghost btn-small" href="/admin/posts?page=<%= page + 1 %>">Next</a><% } else { %><span class="btn btn-ghost btn-small" aria-disabled="true">Next</span><% } %>
+  <% if (page < pages) { %><a class="btn btn-ghost btn-small" href="<%= listBase %>?page=<%= page + 1 %>">Next</a><% } else { %><span class="btn btn-ghost btn-small" aria-disabled="true">Next</span><% } %>
 </nav>
 <% } %>
 <% } %>

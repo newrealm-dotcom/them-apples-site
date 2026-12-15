@@ -295,11 +295,12 @@ module.exports = function mountAdmin(app, h) {
     set.delete('');
     return [...set].sort();
   }
-  async function postFormView(res, post, errors) {
+  async function postFormView(res, post, errors, back) {
     await loadCategories(true);
     const selectedCats = [...new Set([post.category, ...splitList(post.categories)].filter(Boolean))];
+    const faves = back === '/admin/our-faves';
     view(res, 'post-form', {
-      section: 'Blog', post, errors: errors || [],
+      section: faves ? 'Our Faves' : 'Blog', post, errors: errors || [], back: faves ? back : '/admin/posts', faves,
       selectedCats, tagChoices: await postTagChoices(post), selectedTags: splitList(post.tags).map(normTag),
       bodyHtml: h.renderPostBody(post.body || ''),
       publishedLocal: toEasternLocal(post.created_at || new Date()),
@@ -308,26 +309,52 @@ module.exports = function mountAdmin(app, h) {
     });
   }
 
-  app.get('/admin/posts', async (req, res) => {
-    const total = (await get('SELECT COUNT(*)::int AS n FROM posts')).n;
+  // Our Faves are blog posts in the "Our Faves" blog category (works like Totally Gone Bananas' /admin/our-faves)
+  const FAVES_CATEGORY = 'our-faves';
+  const FAVES_WHERE = `(category = '${FAVES_CATEGORY}' OR (',' || categories || ',') LIKE '%,${FAVES_CATEGORY},%')`;
+  const LISTS = ['/admin/posts', '/admin/our-faves'];
+  // which post list to go back to: an explicit form field, else the page the request came from
+  const listFor = req => {
+    const b = String((req.body && req.body.back) || '');
+    if (LISTS.includes(b)) return b;
+    return /\/admin\/our-faves/.test(req.get('referer') || '') ? '/admin/our-faves' : '/admin/posts';
+  };
+  const fromFaves = list => (list === '/admin/our-faves' ? '?from=faves' : '');
+
+  async function postList(req, res, where, locals) {
+    const w = where ? `WHERE ${where}` : '';
+    const total = (await get(`SELECT COUNT(*)::int AS n FROM posts ${w}`)).n;
     const pages = Math.max(1, Math.ceil(total / POSTS_PAGE));
     const page = Math.min(pageOf(req), pages);
-    const posts = await all(`SELECT * FROM posts ORDER BY CASE status WHEN 'draft' THEN 0 ELSE 1 END, created_at DESC LIMIT ? OFFSET ?`,
+    const posts = await all(`SELECT * FROM posts ${w} ORDER BY CASE status WHEN 'draft' THEN 0 ELSE 1 END, created_at DESC LIMIT ? OFFSET ?`,
       POSTS_PAGE, (page - 1) * POSTS_PAGE);
     const now = Date.now();
     posts.forEach(p => {
       p.scheduled = p.status === 'published' && new Date(p.created_at).getTime() > now;
       p.detail = p.status === 'published' ? `${p.scheduled ? 'scheduled' : 'published'} ${fmtDate(p.created_at)}` : `updated ${fmtDate(p.updated_at)}`;
     });
-    view(res, 'posts', { section: 'Blog', posts, total, page, pages });
-  });
+    view(res, 'posts', { posts, total, page, pages, ...locals });
+  }
+
+  app.get('/admin/posts', (req, res) => postList(req, res, '', {
+    section: 'Blog', listBase: '/admin/posts', heading: 'Blog posts',
+    intro: 'Write updates, stories and tips. Published posts appear on /blog. To add a post to Our Faves, tick the Our Faves category.',
+    newHref: '/admin/posts/new', newLabel: 'New post', emptyText: 'No posts yet.', emptyCta: 'Write the first one'
+  }));
+  app.get('/admin/our-faves', (req, res) => postList(req, res, FAVES_WHERE, {
+    section: 'Our Faves', listBase: '/admin/our-faves', heading: 'Our Faves',
+    intro: 'Hand-picked favorites that appear on /our-faves.',
+    newHref: '/admin/our-faves/new', newLabel: 'New fave', emptyText: 'No favorites yet.', emptyCta: 'Add the first one'
+  }));
   const fmtDate = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: ET });
 
   app.get('/admin/posts/new', (req, res) => postFormView(res, { status: 'draft', category: '', categories: '', tags: '' }));
+  // new fave: a blog post with the Our Faves category already ticked
+  app.get('/admin/our-faves/new', (req, res) => postFormView(res, { status: 'draft', category: FAVES_CATEGORY, categories: FAVES_CATEGORY, tags: '' }, null, '/admin/our-faves'));
   app.get('/admin/posts/:id/edit', async (req, res) => {
     const post = await get('SELECT * FROM posts WHERE id = ?', parseInt(req.params.id, 10) || 0);
     if (!post) return notFound(res);
-    postFormView(res, post);
+    postFormView(res, post, null, req.query.from === 'faves' ? '/admin/our-faves' : null);
   });
 
   async function savePost(req, res, existing) {
@@ -397,7 +424,7 @@ module.exports = function mountAdmin(app, h) {
       category: cats[0] || '', categories: cats.join(','), tags: tags.join(','), head_json: headJson, cover, slug,
       created_at: when || (existing && existing.created_at) || new Date()
     };
-    if (errors.length) return postFormView(res.status(400), { ...draft, slug: String(b.slug || '') }, [...new Set(errors)]);
+    if (errors.length) return postFormView(res.status(400), { ...draft, slug: String(b.slug || '') }, [...new Set(errors)], listFor(req));
 
     if (!existing || slug !== existing.slug) {
       const clash = await get('SELECT id FROM posts WHERE slug = ?', slug);
@@ -419,7 +446,7 @@ module.exports = function mountAdmin(app, h) {
       return res.redirect(`/blog/${slug}`);
     }
     flash(req, 'ok', 'Draft saved.');
-    res.redirect('/admin/posts');
+    res.redirect(listFor(req));
   }
   async function uniquePostSlug(base) {
     let slug = base, i = 2;
@@ -437,7 +464,7 @@ module.exports = function mountAdmin(app, h) {
   const adminOnly = (req, res) => {
     if (req.user.role === 'admin') return true;
     flash(req, 'err', 'Only admins can clone or delete posts.');
-    res.redirect('/admin/posts');
+    res.redirect(listFor(req));
     return false;
   };
 
@@ -445,15 +472,17 @@ module.exports = function mountAdmin(app, h) {
   app.post('/admin/posts/bulk', async (req, res) => {
     const ids = intIds(req.body.ids);
     const action = String(req.body.action || '');
-    const back = req.get('referer') && /\/admin\/posts/.test(req.get('referer')) ? req.get('referer') : '/admin/posts';
+    const list = listFor(req);
+    const ref = req.get('referer') || '';
+    const back = ref.includes(list) ? ref : list; // keeps the page number
     if (!ids.length) { flash(req, 'err', 'Select at least one post.'); return res.redirect(back); }
-    const list = ids.map(() => '?').join(',');
+    const marks = ids.map(() => '?').join(',');
     if (action === 'edit') {
       if (ids.length !== 1) { flash(req, 'err', 'Select exactly one post to edit.'); return res.redirect(back); }
-      return res.redirect(`/admin/posts/${ids[0]}/edit`);
+      return res.redirect(`/admin/posts/${ids[0]}/edit${fromFaves(list)}`);
     }
     if (action.startsWith('status:') && POST_STATUSES.includes(action.slice(7))) {
-      await run(`UPDATE posts SET status = ?, updated_at = now() WHERE id IN (${list})`, action.slice(7), ...ids);
+      await run(`UPDATE posts SET status = ?, updated_at = now() WHERE id IN (${marks})`, action.slice(7), ...ids);
       flash(req, 'ok', `Set ${ids.length} post${ids.length === 1 ? '' : 's'} to ${action.slice(7)}.`);
       return res.redirect(back);
     }
@@ -461,15 +490,15 @@ module.exports = function mountAdmin(app, h) {
       if (!adminOnly(req, res)) return;
       let last = null;
       for (const id of ids) last = await clonePost(id);
-      if (ids.length === 1 && last) { flash(req, 'ok', 'Cloned as a draft.'); return res.redirect(`/admin/posts/${last}/edit`); }
+      if (ids.length === 1 && last) { flash(req, 'ok', 'Cloned as a draft.'); return res.redirect(`/admin/posts/${last}/edit${fromFaves(list)}`); }
       flash(req, 'ok', `Cloned ${ids.length} posts as drafts.`);
-      return res.redirect('/admin/posts');
+      return res.redirect(list);
     }
     if (action === 'delete') {
       if (!adminOnly(req, res)) return;
-      await run(`DELETE FROM posts WHERE id IN (${list})`, ...ids);
+      await run(`DELETE FROM posts WHERE id IN (${marks})`, ...ids);
       flash(req, 'ok', `Deleted ${ids.length} post${ids.length === 1 ? '' : 's'}.`);
-      return res.redirect('/admin/posts');
+      return res.redirect(list);
     }
     flash(req, 'err', 'Pick an action.');
     res.redirect(back);
@@ -479,13 +508,13 @@ module.exports = function mountAdmin(app, h) {
     const id = await clonePost(parseInt(req.params.id, 10) || 0);
     if (!id) return notFound(res);
     flash(req, 'ok', 'Cloned as a draft.');
-    res.redirect(`/admin/posts/${id}/edit`);
+    res.redirect(`/admin/posts/${id}/edit${fromFaves(listFor(req))}`);
   });
   app.post('/admin/posts/:id/delete', async (req, res) => {
     if (!adminOnly(req, res)) return;
     await run('DELETE FROM posts WHERE id = ?', parseInt(req.params.id, 10) || 0);
     flash(req, 'ok', 'Post deleted.');
-    res.redirect('/admin/posts');
+    res.redirect(listFor(req));
   });
   app.post('/admin/posts/:id', withUpload('cover', async (req, res) => {
     const post = await get('SELECT * FROM posts WHERE id = ?', parseInt(req.params.id, 10) || 0);
@@ -493,8 +522,8 @@ module.exports = function mountAdmin(app, h) {
     await savePost(req, res, post);
   }));
 
-  // Our Faves are blog posts in the "Our Faves" blog category; old links go to the blog admin
-  app.get(['/admin/our-faves', '/admin/our-faves/*splat'], (req, res) => res.redirect('/admin/posts'));
+  // any other /admin/our-faves/... path goes to the Our Faves list
+  app.get('/admin/our-faves/*splat', (req, res) => res.redirect('/admin/our-faves'));
 
   // ---------- ratings & tips (the site's comments) ----------
   app.get('/admin/tips', async (req, res) => {

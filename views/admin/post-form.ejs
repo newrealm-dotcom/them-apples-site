@@ -1,10 +1,11 @@
 <%- include('_top') %>
 <div class="admin-sec-head">
-  <div><h2><%= post.id ? 'Edit post' : 'New blog post' %></h2><p class="muted"><%= post.id ? post.title : 'Fill in the post details, then optionally upload JSON for the document head.' %></p></div>
+  <div><h2><%= post.id ? (faves ? 'Edit fave' : 'Edit post') : (faves ? 'New fave' : 'New blog post') %></h2><p class="muted"><%= post.id ? post.title : (faves ? 'Fill in the post details. It will be tagged Our Faves and appear on /our-faves when published.' : 'Fill in the post details, then optionally upload JSON for the document head.') %></p></div>
   <% if (post.id) { %><a class="btn btn-ghost btn-small" href="/blog/<%= post.slug %>"><%= post.status === 'published' ? 'View post' : 'Preview' %></a><% } %>
 </div>
 <form method="post" action="<%= post.id ? '/admin/posts/' + post.id : '/admin/posts' %>" enctype="multipart/form-data" class="post-editor stack" data-post-form novalidate>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input type="hidden" name="back" value="<%= back %>">
   <% if (errors.length) { %>
     <div class="post-editor-errors" role="alert">
       <p>Couldn’t publish yet</p>
