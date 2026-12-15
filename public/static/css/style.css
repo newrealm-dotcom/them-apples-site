@@ -1186,3 +1186,4 @@ article.blog-post { padding-top: 25px; }
 @keyframes flip-digit-top { 0% { transform: rotateX(0deg); } 100% { transform: rotateX(-90deg); } }
 @keyframes flip-digit-bottom { 0%, 45% { transform: rotateX(90deg); } 100% { transform: rotateX(0deg); } }
 @media (prefers-reduced-motion: reduce) { .flip-digit-leaf-front, .flip-digit-leaf-back { animation: none; } }
+@media (min-width: 1024px) { .recipes-index .result-bar { padding-top: 50px; } }
