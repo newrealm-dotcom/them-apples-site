@@ -316,11 +316,17 @@ function easternDayRange(day) {
   return [start.toISOString(), new Date(start.getTime() + 864e5).toISOString()];
 }
 
-function blogFilters(q) {
-  const category = BLOG_CATEGORIES.some(c => c.slug === q.category) ? String(q.category) : '';
+// The blog (/blog and its Load more) never lists Our Faves posts; those live on /our-faves only.
+const FAVES_SLUG = 'our-faves';
+const NOT_FAVES = `NOT (category = '${FAVES_SLUG}' OR (',' || categories || ',') LIKE '%,${FAVES_SLUG},%')`;
+const blogMenuCategories = () => BLOG_CATEGORIES.filter(c => c.slug !== FAVES_SLUG);
+
+function blogFilters(q, opts = {}) {
+  const category = BLOG_CATEGORIES.some(c => c.slug === q.category) && !(opts.excludeFaves && q.category === FAVES_SLUG) ? String(q.category) : '';
   const date = BLOG_DATE_RE.test(String(q.date || '')) ? String(q.date) : '';
   const tag = String(q.tag || '').trim().toLowerCase().slice(0, 40);
   const where = ["status = 'published'", 'created_at <= now()'], args = [];
+  if (opts.excludeFaves) where.push(NOT_FAVES);
   if (category) { where.push("(category = ? OR (',' || categories || ',') LIKE ?)"); args.push(category, `%,${category},%`); }
   if (tag) { where.push("(',' || lower(tags) || ',') LIKE ?"); args.push(`%,${tag.replace(/[%_,]/g, '')},%`); }
   if (date) { const [a, b] = easternDayRange(date); where.push('created_at >= ? AND created_at < ?'); args.push(a, b); }
@@ -333,7 +339,9 @@ const blogCard = p => ({
 });
 
 app.get('/blog', async (req, res) => {
-  const f = blogFilters(req.query);
+  if (req.query.category === FAVES_SLUG) return res.redirect(301, '/our-faves');
+  res.locals.blogCategories = blogMenuCategories();
+  const f = blogFilters(req.query, { excludeFaves: true });
   const filtered = Boolean(f.category || f.date || f.tag);
   const fetchCount = filtered ? BLOG_FIRST_GRID : BLOG_CAROUSEL + BLOG_FIRST_GRID;
   const [posts, countRow] = await Promise.all([
@@ -360,7 +368,7 @@ app.get('/blog', async (req, res) => {
 });
 
 app.get('/api/posts', async (req, res) => {
-  const f = blogFilters(req.query);
+  const f = blogFilters(req.query, { excludeFaves: true });
   const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
   const limit = Math.min(30, Math.max(1, parseInt(req.query.limit, 10) || BLOG_PAGE));
   const rows = await all(`SELECT * FROM posts WHERE ${f.where} ORDER BY created_at DESC LIMIT ${limit + 1} OFFSET ${offset}`, ...f.args);
