@@ -1,6 +1,6 @@
 <%- include('_top') %>
 <div class="admin-sec-head">
-  <div><h2>Blog posts</h2><p class="muted">Write updates, stories and tips. Published posts appear on /blog. Our Faves are managed under Our Faves.<% if (isAdminRole) { %> Select one or many to edit status, clone or delete.<% } %></p></div>
+  <div><h2>Blog posts</h2><p class="muted">Write updates, stories and tips. Published posts appear on /blog. To add a post to Our Faves, tick the Our Faves category.<% if (isAdminRole) { %> Select one or many to edit status, clone or delete.<% } %></p></div>
   <a class="btn btn-red btn-small" href="/admin/posts/new">New post</a>
 </div>
 <% if (!posts.length) { %>

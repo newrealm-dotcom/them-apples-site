@@ -1,11 +1,59 @@
 <%- include('partials/head') %>
-<section class="wrap section">
-  <h1>Our faves</h1>
-  <p class="lead">The tools, pantry staples and recipes we reach for again and again.</p>
-  <% [['tool','Kitchen tools'],['pantry','Pantry staples'],['read','Worth bookmarking']].forEach(function(k){ var list = faves.filter(function(f){ return f.kind === k[0]; }); if (!list.length) return; %>
-    <h2><%= k[1] %></h2>
-    <div class="grid grid-3"><% list.forEach(function(f){ %><div class="fave"><h3><%= f.title %></h3><p><%= f.blurb %></p><% if (f.url) { %><a href="<%= f.url %>" rel="noopener sponsored" target="_blank">Check it out →</a><% } %></div><% }) %></div>
-  <% }) %>
-  <% if (top.length) { %><h2>Most-loved recipes</h2><div class="grid grid-3"><% top.forEach(function(r){ %><%- include('partials/card', { r: r }) %><% }) %></div><% } %>
-</section>
+<script>(function(){try{if(window.matchMedia('(max-width: 900px)').matches){document.documentElement.setAttribute('data-faves-mobile','')}}catch(e){}})();</script>
+<div class="wrap our-faves-page">
+  <header class="faves-hero">
+    <div class="faves-hero-copy">
+      <p class="blog-archive-kicker">Hand-picked</p>
+      <h1>Our Faves</h1>
+      <p class="lede">Apple-inspired things we actually like: tools, treats, reads and little luxuries, all in one place.</p>
+      <% if (featured) { %><a class="btn btn-red faves-hero-browse" href="#faves-feed">Browse the picks</a><% } %>
+    </div>
+    <div class="faves-hero-mascot">
+      <%# IMAGE PLACEHOLDER: replace with <img src="/static/img/faves-hero.webp" alt="" width="720" height="900"> %>
+      <div class="faves-hero-ph" role="img" aria-label="Image coming soon"><span>Image goes here</span><small>Mascot cut-out, about 720 × 900</small></div>
+    </div>
+  </header>
+
+  <% if (!featured) { %>
+    <div class="empty"><p>No favorites yet. Check back soon.</p></div>
+  <% } else { %>
+  <div id="faves-feed">
+    <div class="faves-feed" data-faves-feed data-offset="<%= nextOffset %>" data-total="<%= total %>" data-skip="<%= featuredId %>" data-next-index="<%= tiles.length + 2 %>">
+      <article class="faves-spot">
+        <a href="/blog/<%= featured.slug %>" class="faves-spot-media" tabindex="-1" aria-label="<%= featured.title %>">
+          <% if (featured.cover) { %><img src="<%= featured.cover %>" alt="" width="1200" height="900" fetchpriority="high"><% } else { %><span class="faves-media-ph"></span><% } %>
+        </a>
+        <div class="faves-spot-copy">
+          <p class="faves-spot-index" aria-hidden="true">01</p>
+          <p class="faves-spot-label">Start here</p>
+          <% if (featured.topic) { %><p class="blog-card-topic"><%= featured.topic %></p><% } %>
+          <h2><a href="/blog/<%= featured.slug %>"><%= featured.title %></a></h2>
+          <% if (featured.excerpt) { %><p class="faves-spot-excerpt"><%= featured.excerpt %></p><% } %>
+          <a class="btn btn-red blog-read-cta" href="/blog/<%= featured.slug %>">Read the story</a>
+        </div>
+      </article>
+      <ul class="faves-grid">
+        <% tiles.forEach(function(p, i){ var n = String(i + 2).padStart(2, '0'); %>
+        <li class="faves-tile">
+          <a href="/blog/<%= p.slug %>" class="faves-tile-media" tabindex="-1" aria-label="<%= p.title %>">
+            <% if (p.cover) { %><img src="<%= p.cover %>" alt="" width="800" height="600" loading="lazy"><% } else { %><span class="faves-media-ph"></span><% } %>
+            <span class="faves-tile-index" aria-hidden="true"><%= n %></span>
+          </a>
+          <div class="faves-tile-copy">
+            <% if (p.topic) { %><p class="blog-card-topic"><%= p.topic %></p><% } %>
+            <h2><a href="/blog/<%= p.slug %>"><%= p.title %></a></h2>
+            <a class="blog-card-read" href="/blog/<%= p.slug %>">Read</a>
+          </div>
+        </li>
+        <% }) %>
+      </ul>
+      <% if (nextOffset < total) { %><div class="faves-feed-more"><button type="button" class="btn btn-load-more">Load more</button></div><% } %>
+      <div class="blog-feed-sentinel" aria-hidden="true"></div>
+      <p class="blog-feed-status" role="status" hidden>Loading more faves…</p>
+    </div>
+  </div>
+  <% } %>
+  <div style="height:3rem"></div>
+</div>
+<script src="/static/js/faves.js" defer></script>
 <%- include('partials/foot') %>

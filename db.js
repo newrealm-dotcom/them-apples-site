@@ -86,14 +86,6 @@ CREATE TABLE IF NOT EXISTS posts (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS faves (
-  id SERIAL PRIMARY KEY,
-  kind TEXT NOT NULL,
-  title TEXT NOT NULL UNIQUE,
-  blurb TEXT NOT NULL DEFAULT '',
-  url TEXT NOT NULL DEFAULT ''
-);
-
 CREATE TABLE IF NOT EXISTS subscribers (
   email TEXT PRIMARY KEY,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -131,8 +123,6 @@ ALTER TABLE posts ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'publish
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT '';
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS cover TEXT NOT NULL DEFAULT '';
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
-ALTER TABLE faves ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'published';
-ALTER TABLE faves ADD COLUMN IF NOT EXISTS sort INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT '';
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ;
 ALTER TABLE recipes ADD COLUMN IF NOT EXISTS gallery TEXT NOT NULL DEFAULT '[]';
@@ -175,6 +165,9 @@ CREATE INDEX IF NOT EXISTS auth_attempts_bucket ON auth_attempts (bucket, create
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT NOT NULL DEFAULT 0;
+-- Our Faves are now blog posts in the "Our Faves" blog category; the old separate list is gone
+DROP TABLE IF EXISTS faves;
+INSERT INTO blog_categories (slug, name, sort) VALUES ('our-faves', 'Our Faves', 900) ON CONFLICT (slug) DO NOTHING;
 UPDATE posts SET category = 'varieties' WHERE category = '' AND slug = 'which-apple-for-which-job-a-no-nonsense-field-guide';
 UPDATE posts SET category = 'kitchen-tests' WHERE category = '' AND slug = 'how-to-keep-cut-apples-from-browning';
 UPDATE posts SET category = 'orchard-trips' WHERE category = '' AND slug = 'a-weekend-at-the-cider-mill';

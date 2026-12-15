@@ -270,20 +270,12 @@ Buy an extra gallon and reduce it for baking. Two cups of cider simmered down to
   },
 ];
 
-const FAVES = [
-  { kind: 'tool', title: 'Crank apple peeler-corer', blurb: 'Peels, cores and spirals an apple in about five seconds. It turns pie day into a party trick.' },
-  { kind: 'tool', title: '10-inch cast iron skillet', blurb: 'For Dutch babies, upside-down cakes and pork chops. It only gets better with age.' },
-  { kind: 'tool', title: 'Instant-read thermometer', blurb: 'Candy apples need 300°F exactly. Guessing is how you get sticky, sad candy.' },
-  { kind: 'pantry', title: 'Boiled cider', blurb: 'Concentrated cider syrup. A spoonful makes any apple recipe taste more like apple.' },
-  { kind: 'pantry', title: 'Vietnamese cinnamon', blurb: 'Warmer and spicier than the usual stuff. Use a little less than the recipe says.' },
-  { kind: 'read', title: 'Your local orchard’s variety list', blurb: 'Most orchards post what’s ripe each week. Bookmark yours and plan your bakes around it.' },
-];
 
 async function seed({ reset = false } = {}) {
   const { run, get } = require('./db');
   if (reset) {
     await run('DELETE FROM ratings'); await run('DELETE FROM favorites'); await run('DELETE FROM recipes');
-    await run('DELETE FROM posts'); await run('DELETE FROM faves'); await run('DELETE FROM scores');
+    await run('DELETE FROM posts'); await run('DELETE FROM scores');
   }
   // Site admin account. Set ADMIN_PASSWORD; locally a random one is printed once if you don't.
   let admin = await get('SELECT id FROM users WHERE lower(username) = lower(?)', 'OrchardKeeper');
@@ -312,8 +304,7 @@ async function seed({ reset = false } = {}) {
     await run('INSERT INTO posts (slug, title, excerpt, body, category, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (slug) DO NOTHING',
       slug, p.title, p.excerpt, p.body, p.category || '', new Date(now - (i * 6 + 1) * 86400000).toISOString());
   }
-  for (const f of FAVES) await run('INSERT INTO faves (kind, title, blurb) VALUES (?, ?, ?) ON CONFLICT (title) DO NOTHING', f.kind, f.title, f.blurb);
-  console.log(`Seeded ${RECIPES.length} recipes, ${POSTS.length} posts, ${FAVES.length} faves.`);
+  console.log(`Seeded ${RECIPES.length} recipes, ${POSTS.length} posts.`);
 }
 
 module.exports = { seed };

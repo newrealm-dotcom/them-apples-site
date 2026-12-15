@@ -4,7 +4,6 @@ const { all, get, run, loadCategories, CATEGORIES, CATEGORY_NAME, BLOG_CATEGORIE
 
 const RECIPE_STATUSES = ['published', 'draft', 'pending', 'rejected'];
 const POST_STATUSES = ['published', 'draft'];
-const FAVE_KINDS = [['tool', 'Kitchen tools'], ['pantry', 'Pantry staples'], ['read', 'Worth bookmarking']];
 const PAGE_SIZE = 20;
 
 module.exports = function mountAdmin(app, h) {
@@ -31,7 +30,7 @@ module.exports = function mountAdmin(app, h) {
       (SELECT COUNT(*)::int FROM recipes WHERE status = 'pending') AS pending,
       (SELECT COUNT(*)::int FROM recipes WHERE status = 'draft') AS drafts,
       (SELECT COUNT(*)::int FROM posts) AS posts,
-      (SELECT COUNT(*)::int FROM faves) AS faves,
+      (SELECT COUNT(*)::int FROM posts WHERE category = 'our-faves' OR (',' || categories || ',') LIKE '%,our-faves,%') AS faves,
       (SELECT COUNT(*)::int FROM categories) AS categories,
       (SELECT COUNT(*)::int FROM blog_categories) AS "blogCategories",
       (SELECT COUNT(*)::int FROM users) AS members,
@@ -494,51 +493,8 @@ module.exports = function mountAdmin(app, h) {
     await savePost(req, res, post);
   }));
 
-  // ---------- our faves ----------
-  app.get('/admin/our-faves', async (req, res) => {
-    const faves = await all('SELECT * FROM faves ORDER BY kind, sort, id');
-    view(res, 'faves', { section: 'Our Faves', faves, kinds: FAVE_KINDS });
-  });
-  app.get('/admin/our-faves/new', (req, res) => view(res, 'fave-form', { section: 'Our Faves', fave: { kind: 'tool', status: 'published', sort: 0 }, kinds: FAVE_KINDS, error: null }));
-  app.get('/admin/our-faves/:id/edit', async (req, res) => {
-    const fave = await get('SELECT * FROM faves WHERE id = ?', parseInt(req.params.id, 10) || 0);
-    if (!fave) return notFound(res);
-    view(res, 'fave-form', { section: 'Our Faves', fave, kinds: FAVE_KINDS, error: null });
-  });
-  async function saveFave(req, res, id) {
-    const b = req.body;
-    const url = String(b.url || '').trim();
-    const data = [
-      FAVE_KINDS.some(k => k[0] === b.kind) ? b.kind : 'tool',
-      String(b.title || '').trim().slice(0, 120),
-      String(b.blurb || '').trim().slice(0, 600),
-      /^https?:\/\//.test(url) ? url.slice(0, 500) : '',
-      b.status === 'draft' ? 'draft' : 'published',
-      parseInt(b.sort, 10) || 0,
-    ];
-    if (!data[1]) return view(res.status(400), 'fave-form', { section: 'Our Faves', fave: { id, kind: data[0], title: '', blurb: data[2], url: data[3], status: data[4], sort: data[5] }, kinds: FAVE_KINDS, error: 'Give it a title.' });
-    try {
-      if (id) await run('UPDATE faves SET kind = ?, title = ?, blurb = ?, url = ?, status = ?, sort = ? WHERE id = ?', ...data, id);
-      else await run('INSERT INTO faves (kind, title, blurb, url, status, sort) VALUES (?, ?, ?, ?, ?, ?)', ...data);
-    } catch (e) {
-      if (e.code === '23505') return view(res.status(400), 'fave-form', { section: 'Our Faves', fave: { id, kind: data[0], title: data[1], blurb: data[2], url: data[3], status: data[4], sort: data[5] }, kinds: FAVE_KINDS, error: 'There’s already a fave with that title.' });
-      throw e;
-    }
-    flash(req, 'ok', 'Fave saved.');
-    res.redirect('/admin/our-faves');
-  }
-  app.post('/admin/our-faves', (req, res) => saveFave(req, res, null));
-  app.post('/admin/our-faves/bulk', async (req, res) => {
-    const ids = intIds(req.body.ids);
-    const list = ids.map(() => '?').join(',');
-    const action = String(req.body.action || '');
-    if (!ids.length) flash(req, 'err', 'Select at least one fave.');
-    else if (action === 'status:published' || action === 'status:draft') { await run(`UPDATE faves SET status = ? WHERE id IN (${list})`, action.slice(7), ...ids); flash(req, 'ok', 'Updated.'); }
-    else if (action === 'delete' && req.user.role === 'admin') { await run(`DELETE FROM faves WHERE id IN (${list})`, ...ids); flash(req, 'ok', 'Deleted.'); }
-    else flash(req, 'err', action === 'delete' ? 'Only admins can delete.' : 'Pick an action.');
-    res.redirect('/admin/our-faves');
-  });
-  app.post('/admin/our-faves/:id', (req, res) => saveFave(req, res, parseInt(req.params.id, 10) || 0));
+  // Our Faves are blog posts in the "Our Faves" blog category; old links go to the blog admin
+  app.get(['/admin/our-faves', '/admin/our-faves/*splat'], (req, res) => res.redirect('/admin/posts'));
 
   // ---------- ratings & tips (the site's comments) ----------
   app.get('/admin/tips', async (req, res) => {

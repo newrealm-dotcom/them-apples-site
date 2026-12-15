@@ -424,10 +424,39 @@ app.post('/blog/:slug/comments', async (req, res) => {
   res.redirect(back);
 });
 
+// ---------- Our Faves: blog posts in the "Our Faves" category (works like Totally Gone Bananas) ----------
+const FAVES_CATEGORY = 'our-faves';
+const FAVES_FIRST = 30; // featured post, then 10 rows of 3
+// topic label for a fave: its first category other than Our Faves
+const faveCard = p => {
+  const slug = [p.category, ...String(p.categories || '').split(',')].map(c => c && c.trim()).find(c => c && c !== FAVES_CATEGORY);
+  return { ...blogCard(p), topic: slug ? ((BLOG_CATEGORIES.find(c => c.slug === slug) || {}).name || '') : '' };
+};
 app.get('/our-faves', async (req, res) => {
-  const faves = await all("SELECT * FROM faves WHERE status = 'published' ORDER BY kind, sort, id");
-  const top = (await searchRecipes({ sort: 'top', limit: 3 })).recipes;
-  res.render('faves', { title: 'Our Faves', faves, top });
+  const f = blogFilters({ category: FAVES_CATEGORY });
+  const [rows, countRow, featured] = await Promise.all([
+    all(`SELECT * FROM posts WHERE ${f.where} ORDER BY created_at DESC LIMIT ${FAVES_FIRST + 1}`, ...f.args),
+    get(`SELECT COUNT(*)::int AS n FROM posts WHERE ${f.where}`, ...f.args),
+    get(`SELECT * FROM posts WHERE ${f.where} ORDER BY random() LIMIT 1`, ...f.args) // fresh pick each visit
+  ]);
+  const inBatch = !featured || rows.some(r => r.id === featured.id);
+  const batch = inBatch ? rows : rows.slice(0, FAVES_FIRST);
+  res.set('Cache-Control', 'no-store');
+  res.render('faves', {
+    title: 'Our Faves', description: 'Hand-picked apple favorites from How You Like Them Apples.',
+    featured: featured ? faveCard(featured) : null,
+    tiles: batch.filter(r => !featured || r.id !== featured.id).map(faveCard),
+    total: countRow ? Number(countRow.n) : 0, nextOffset: batch.length, featuredId: featured ? featured.id : 0
+  });
+});
+app.get('/api/faves', async (req, res) => {
+  const f = blogFilters({ category: FAVES_CATEGORY });
+  const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
+  const limit = Math.min(30, Math.max(1, parseInt(req.query.limit, 10) || 9));
+  const skip = parseInt(req.query.skip, 10) || 0;
+  const rows = await all(`SELECT * FROM posts WHERE ${f.where} ORDER BY created_at DESC LIMIT ${limit + 1} OFFSET ${offset}`, ...f.args);
+  res.set('Cache-Control', 'no-store');
+  res.json({ posts: rows.slice(0, limit).map(r => ({ ...faveCard(r), id: r.id })).filter(p => p.id !== skip), count: Math.min(rows.length, limit), hasMore: rows.length > limit });
 });
 app.get('/about', (req, res) => res.render('about', { title: 'About' }));
 app.get('/merch', (req, res) => res.render('merch', { title: 'Merch' }));
