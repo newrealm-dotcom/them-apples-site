@@ -706,6 +706,9 @@ ol.rd-steps p { margin: .25rem 0 0; }
 .rd .lock-card { margin: 0; }
 .d-engage { display: grid; gap: 2.75rem; align-content: start; width: 100%; margin-top: 2.25rem; }
 .d-engage .panel > p { margin: 0 0 .8rem; font-weight: 600; }
+/* Made It? matches the Kitchen Conversion Calculator's full width */
+.d-engage #made-it, .d-engage #made-it .panel, .d-engage .rate-form { width: 100%; max-width: none; box-sizing: border-box; }
+.d-engage .rate-form textarea { width: 100%; box-sizing: border-box; }
 .d-engage .apple-rating { margin: 0 0 .8rem; }
 .d-engage textarea { margin-bottom: .9rem; }
 .d-cooks h2 { margin-bottom: 1.15rem; }
