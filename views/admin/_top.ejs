@@ -18,10 +18,15 @@
     if (isAdminRole) links.push(['/admin/users', 'Users']);
   %>
   <% var navPath = typeof section !== 'undefined' && section === 'Our Faves' ? '/admin/our-faves' : adminPath; %>
-  <nav class="admin-nav" aria-label="Admin sections">
+  <nav class="admin-nav" aria-label="Admin sections" data-admin-nav>
     <% links.forEach(function(l){ var active = l[0] === '/admin' ? navPath === '/admin' || navPath === '/admin/' : navPath.indexOf(l[0]) === 0; %>
-      <a href="<%= l[0] %>" class="<%= active ? 'active' : '' %>" <%- active ? 'aria-current="page"' : '' %>><%= l[1] %><% if (l[2]) { %> <span class="admin-badge" aria-label="<%= l[2] %> new"><%= l[2] %></span><% } %></a>
+      <a href="<%= l[0] %>" class="<%= active ? 'active' : '' %>" <%- active ? 'aria-current="page"' : '' %> data-badge="<%= l[2] || 0 %>"><%= l[1] %><% if (l[2]) { %> <span class="admin-badge" aria-label="<%= l[2] %> new"><%= l[2] %></span><% } %></a>
     <% }) %>
+    <%# links that don't fit on one row move into this menu (static/js/admin.js); without JS the row scrolls %>
+    <div class="admin-nav-more" data-admin-more hidden>
+      <button type="button" class="admin-nav-more-btn" aria-expanded="false" aria-haspopup="true" aria-controls="admin-nav-menu">More <span class="admin-badge" data-more-badge hidden></span> <span aria-hidden="true" data-more-caret>▾</span></button>
+      <ul class="admin-nav-menu" id="admin-nav-menu" hidden></ul>
+    </div>
   </nav>
   <% if (counts.pending || counts.unread || counts.comments) { %>
     <div class="admin-alerts" aria-label="Needs attention">

@@ -372,6 +372,18 @@ input, select, textarea { font: inherit; color: var(--text); background: var(--s
 .admin-nav a { white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .9rem; border: 2.5px solid transparent; border-radius: 999px; text-decoration: none; color: var(--text); font-weight: 800; font-size: .92rem; text-transform: uppercase; letter-spacing: .03em; }
 .admin-nav a:hover { background: var(--cream-2); color: var(--brown); }
 .admin-nav a.active { background: var(--red); color: #fff; border-color: var(--line); }
+.admin-nav.has-more { overflow: visible; flex-wrap: nowrap; }
+.admin-nav.has-more > a[hidden] { display: none; }
+.admin-nav-more { position: relative; flex-shrink: 0; }
+.admin-nav-more[hidden], .admin-nav-more .admin-badge[hidden] { display: none; }
+.admin-nav-more-btn { white-space: nowrap; display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .9rem; border: 2.5px solid transparent; border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-weight: 800; font-size: .92rem; text-transform: uppercase; letter-spacing: .03em; cursor: pointer; line-height: inherit; }
+.admin-nav-more-btn:hover, .admin-nav-more-btn[aria-expanded="true"] { background: var(--cream-2); color: var(--brown); }
+.admin-nav-more-btn.active { background: var(--red); color: #fff; border-color: var(--line); }
+.admin-nav-menu { position: absolute; top: calc(100% + .45rem); right: 0; z-index: 30; list-style: none; margin: 0; padding: .45rem; min-width: 13rem; display: grid; gap: .2rem; background: var(--surface); border: 3px solid var(--line); border-radius: var(--radius); box-shadow: 4px 4px 0 var(--line); }
+.admin-nav-menu[hidden] { display: none; }
+.admin-nav-menu a { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .55rem .85rem; border: 2px solid transparent; border-radius: 12px; color: var(--text); font-weight: 800; font-size: .92rem; text-decoration: none; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+.admin-nav-menu a:hover, .admin-nav-menu a:focus-visible { background: var(--cream-2); color: var(--brown); }
+.admin-nav-menu a.active { background: var(--red); color: #fff; border-color: var(--line); }
 .admin-badge { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--gold); color: var(--brown); font-size: .75rem; font-weight: 800; text-align: center; }
 .admin-alerts { display: grid; gap: 8px; margin-bottom: 20px; }
 .admin-alert { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0; flex-wrap: wrap; }
