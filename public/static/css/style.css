@@ -1046,6 +1046,7 @@ article.blog-post { padding-top: 25px; }
 .wrap.login { max-width: 600px; padding-bottom: 3rem; }
 .login-hero-stack { width: min(100%, 600px); margin: 1.5rem auto 0; }
 .login-hero { width: 100%; height: auto; display: block; margin: 0 auto; }
+.login-hero.login-hero-king { width: min(100%, 320px); filter: drop-shadow(0 10px 18px rgba(68, 20, 1, .18)); }
 .login-hero-ph { aspect-ratio: 3 / 2; display: grid; place-content: center; gap: 6px; text-align: center; border: 3px dashed var(--line); border-radius: var(--radius); background: repeating-linear-gradient(45deg, var(--cream-2), var(--cream-2) 14px, var(--surface) 14px, var(--surface) 28px); color: var(--muted); }
 .login-hero-ph span { font: 1.6rem var(--script); color: var(--text); }
 .login .page-head { padding: 1.4rem 0 1rem; }
