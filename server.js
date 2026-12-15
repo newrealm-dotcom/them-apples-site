@@ -444,6 +444,7 @@ app.get('/our-faves', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.render('faves', {
     title: 'Our Faves', description: 'Hand-picked apple favorites from How You Like Them Apples.',
+    heroImage: `/static/img/faves-0${1 + Math.floor(Math.random() * 5)}.webp`, // a different mascot on each load
     featured: featured ? faveCard(featured) : null,
     tiles: batch.filter(r => !featured || r.id !== featured.id).map(faveCard),
     total: countRow ? Number(countRow.n) : 0, nextOffset: batch.length, featuredId: featured ? featured.id : 0

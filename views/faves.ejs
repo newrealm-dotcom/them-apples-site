@@ -9,8 +9,7 @@
       <% if (featured) { %><a class="btn btn-red faves-hero-browse" href="#faves-feed">Browse the picks</a><% } %>
     </div>
     <div class="faves-hero-mascot">
-      <%# IMAGE PLACEHOLDER: replace with <img src="/static/img/faves-hero.webp" alt="" width="720" height="900"> %>
-      <div class="faves-hero-ph" role="img" aria-label="Image coming soon"><span>Image goes here</span><small>Mascot cut-out, about 720 × 900</small></div>
+      <img src="<%= heroImage %>" alt="" width="675" height="625" fetchpriority="high">
     </div>
   </header>
 
