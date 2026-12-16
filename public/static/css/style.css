@@ -1268,7 +1268,7 @@ article.blog-post { padding-top: 25px; }
 }
 
 /* recipe of the day */
-.rotd-section { padding: 48px 0; background-color: var(--gold); background-image: radial-gradient(rgb(68 20 1 / .12) 2px, transparent 2.5px); background-size: 26px 26px; border-block: 3px solid var(--brown); }
+.rotd-section { padding: 48px 0; background: var(--gold) url("/static/img/apples-bg.webp") center / cover no-repeat; border-block: 3px solid var(--brown); }
 @media (min-width: 901px) { .rotd-section { padding-block: 100px; } }
 .rotd-section .wrap { display: flex; justify-content: center; }
 .home-rotd { width: min(100%, 760px); background: var(--surface); color: var(--text); border: 3px solid var(--line); border-radius: 32px; box-shadow: 8px 8px 0 var(--line); padding: clamp(1.3rem, 3vw, 2.2rem); display: grid; grid-template-columns: auto 1fr; gap: 1.5rem; align-items: center; }
