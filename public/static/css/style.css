@@ -612,7 +612,7 @@ html.header-scrolled .rf-toc { top: 92px; }
 @keyframes ri-wash { from { transform: translate3d(-4%, -2%, 0) scale(1); } to { transform: translate3d(5%, 3%, 0) scale(1.08); } }
 .ri-hero-inner { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr; align-items: center; gap: 1rem; padding-top: 28px; }
 .ri-copy { container-type: inline-size; padding-bottom: 40px; }
-.ri-copy h1 { color: #441401; margin: 0 0 .55rem; font-size: clamp(2rem, 9.4cqi, 3.4rem); line-height: 1.02; }
+.ri-copy h1 { color: #441401; margin: 0 0 .55rem; text-transform: capitalize; font-size: clamp(2rem, 9.4cqi, 3.4rem); line-height: 1.02; }
 .ri-copy .lead { color: #6B2A10; font-size: clamp(1.05rem, 3.4cqi, 1.28rem); line-height: 1.5; margin: 0; }
 .ri-art { position: relative; align-self: stretch; display: none; }
 .ri-peek { position: absolute; left: 50%; bottom: -4px; width: auto; height: min(46vh, 25rem); max-width: none; transform: translate3d(-50%, 100%, 0); animation: ri-peek-in .85s cubic-bezier(.22, 1, .36, 1) .12s forwards; filter: drop-shadow(0 8px 14px rgba(68, 20, 1, .25)); }
@@ -658,7 +658,7 @@ a.pill:hover { background: var(--gold); color: var(--brown) !important; }
 .adapted-from a { color: var(--brown) !important; font-weight: 800; text-underline-offset: 3px; }
 .d-right { grid-area: right; display: grid; gap: 2.5rem; align-content: start; min-width: 0; }
 .d-heading { min-width: 0; }
-.d-heading .h1 { font-size: clamp(2.3rem, 5.2vw, 4rem); line-height: 1; margin: 0 0 .35rem; text-wrap: balance; }
+.d-heading .h1 { font-size: clamp(2.3rem, 5.2vw, 4rem); line-height: 1; text-transform: capitalize; margin: 0 0 .35rem; text-wrap: balance; }
 .lede { font-size: 1.12rem; margin: 0; color: var(--muted); font-weight: 600; }
 .best-apple { margin: .7rem 0 0; font-weight: 600; }
 .recipe-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 1.25rem; margin: 1.15rem 0 1.35rem; padding: 1.1rem 0; border-top: 2px solid color-mix(in srgb, var(--line) 35%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--line) 35%, transparent); }
