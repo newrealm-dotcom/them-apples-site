@@ -6,7 +6,10 @@
     <div class="faves-hero-copy">
       <p class="blog-archive-kicker" aria-hidden="true">The archive</p>
       <h1<%- filtered ? "" : " class=\"one-line\"" %>><%= heading %></h1>
-      <p class="lede"><%= lede %></p>
+      <% var brAt = filtered ? -1 : lede.indexOf('kitchen experiments'); %>
+      <% if (brAt > -1) { var cut = brAt + 'kitchen experiments'.length; %>
+      <p class="lede"><span class="lede-l1"><%= lede.slice(0, cut) %></span><br class="desk-br"> <%= lede.slice(cut).trim() %></p>
+      <% } else { %><p class="lede"><%= lede %></p><% } %>
       <% if (filtered) { %><a class="btn btn-ghost btn-small" href="/blog">View all posts</a><% } else if (total > 0) { %><a class="btn btn-red faves-hero-browse" href="#blog-stories">Browse the stories</a><% } %>
     </div>
     <div class="faves-hero-mascot">

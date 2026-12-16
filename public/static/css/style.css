@@ -1194,3 +1194,7 @@ article.blog-post { padding-top: 25px; }
 .blog-hero .btn-small { margin-top: 1rem; }
 @media (max-width: 900px) { .blog-index .blog-hero .lede { margin-inline: auto; } }
 @media (min-width: 901px) { .blog-index .blog-hero h1 { font-size: clamp(2.6rem, 3.9vw, 5.2rem); white-space: normal; text-wrap: balance; } }
+/* /blog intro: on desktop, break the line after "kitchen experiments" */
+/* only from 1400px, where that first line fits beside the illustration */
+@media (min-width: 1400px) { .blog-hero .lede-l1 { white-space: nowrap; } .blog-hero .lede { text-wrap: pretty; } }
+@media (max-width: 1399px) { .blog-hero br.desk-br { display: none; } }
