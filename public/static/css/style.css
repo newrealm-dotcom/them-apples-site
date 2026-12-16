@@ -346,7 +346,7 @@ input, select, textarea { font: inherit; color: var(--text); background: var(--s
 /* responsive */
 @media (max-width: 1180px) {
   .hero-inner, .rotd, .recipe-head, .recipe-body { grid-template-columns: 1fr; }
-  .hero-mascot { max-width: 260px; order: -1; }
+  .hero-mascot { display: none; } /* mascot hidden in the hero on mobile/tablet; header logo already shows it */
   .filters { grid-template-columns: 1fr 1fr; }
   .filters input { grid-column: 1 / -1; }
   .ingredients { position: static; }
