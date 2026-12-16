@@ -359,7 +359,10 @@ app.get('/blog', async (req, res) => {
   const cards = posts.map(blogCard);
   const carousel = filtered ? [] : cards.slice(0, Math.min(BLOG_CAROUSEL, cards.length));
   const grid = cards.slice(carousel.length);
+  const hero = BLOG_HEROES[Math.floor(Math.random() * BLOG_HEROES.length)]; // a different mascot on each load
+  res.set('Cache-Control', 'no-store');
   res.render('blog', {
+    hero,
     title: filtered ? heading : 'Apples in the Wild',
     description: 'The archive: every post we’ve ever written about apples, in one place.',
     heading, lede, filtered, total, carousel, grid,
@@ -367,6 +370,11 @@ app.get('/blog', async (req, res) => {
   });
 });
 
+const BLOG_HEROES = [
+  { src: '/static/img/blog-hero.webp', w: 600, h: 600 },
+  { src: '/static/img/blog-hero-2.webp', w: 808, h: 711 },
+  { src: '/static/img/blog-hero-3.webp', w: 878, h: 1005 },
+];
 app.get('/api/posts', async (req, res) => {
   const f = blogFilters(req.query, { excludeFaves: true });
   const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);

@@ -13,7 +13,7 @@
       <% if (filtered) { %><a class="btn btn-ghost btn-small" href="/blog">View all posts</a><% } else if (total > 0) { %><a class="btn btn-red faves-hero-browse" href="#blog-stories">Browse the stories</a><% } %>
     </div>
     <div class="faves-hero-mascot">
-      <img src="/static/img/blog-hero.webp" alt="" width="600" height="600" fetchpriority="high">
+      <img src="<%= hero.src %>" alt="" width="<%= hero.w %>" height="<%= hero.h %>" fetchpriority="high">
     </div>
   </header>
 

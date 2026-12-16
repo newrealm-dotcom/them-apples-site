@@ -1198,3 +1198,5 @@ article.blog-post { padding-top: 25px; }
 /* only from 1400px, where that first line fits beside the illustration */
 @media (min-width: 1400px) { .blog-hero .lede-l1 { white-space: nowrap; } .blog-hero .lede { text-wrap: pretty; } }
 @media (max-width: 1399px) { .blog-hero br.desk-br { display: none; } }
+/* blog hero mascots rotate; fit each into the same square so the hero height never changes */
+.blog-hero .faves-hero-mascot img { aspect-ratio: 1 / 1; height: auto; object-fit: contain; }
