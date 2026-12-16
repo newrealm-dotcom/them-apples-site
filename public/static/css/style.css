@@ -1204,3 +1204,8 @@ article.blog-post { padding-top: 25px; }
 @media (min-width: 901px) { .blog-index .blog-hero { margin-top: 0; } }
 /* desktop: 50px extra breathing room above the gold footer on every /recipes page */
 @media (min-width: 901px) { body.in-recipes main#main { padding-bottom: 50px; } }
+/* desktop recipes index: 50px more room above the search, and keep the space below the cards white down to the footer */
+@media (min-width: 901px) {
+  .recipes-index .ri-panel { padding-top: calc(1.35rem + 50px); padding-bottom: calc(3rem + 50px); }
+  body.is-recipes main#main { padding-bottom: 0; }
+}
