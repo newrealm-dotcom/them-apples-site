@@ -1202,3 +1202,5 @@ article.blog-post { padding-top: 25px; }
 .blog-hero .faves-hero-mascot img { aspect-ratio: 1 / 1; height: auto; object-fit: contain; }
 /* desktop: hero sits as close to the header as Our Faves (drops the old 2.4rem top margin) */
 @media (min-width: 901px) { .blog-index .blog-hero { margin-top: 0; } }
+/* desktop: 50px extra breathing room above the gold footer on every /recipes page */
+@media (min-width: 901px) { body.in-recipes main#main { padding-bottom: 50px; } }
