@@ -1109,7 +1109,7 @@ article.blog-post { padding-top: 25px; }
   .faves-hero .lede { font-size: clamp(1.14rem, 1.55vw, 1.32rem); max-width: none; }
   /* mascot centred in its column, both ways */
   .faves-hero { align-items: center; }
-  .faves-hero-mascot { justify-self: center; align-self: center; width: min(100%, 26rem); }
+  .faves-hero-mascot { justify-self: center; align-self: center; width: min(100%, 34.6rem); } /* 33% larger than 26rem */
 }
 @media (max-width: 900px) {
   .faves-hero-copy, .faves-spot-copy, .faves-tile-copy { justify-items: center; text-align: center; }
