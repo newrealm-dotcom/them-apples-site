@@ -23,7 +23,7 @@ function parseQty(s) {
 function parseIngredient(line) {
   const { qty, rest } = parseQty(String(line).replace(/^[-*•]\s*/, '').trim());
   const words = rest.split(/\s+/).filter(Boolean);
-  const unit = qty !== null && UNITS.includes((words[0] || '').toLowerCase()) ? words.shift() : '';
+  const unit = qty !== null && UNITS.includes((words[0] || '').toLowerCase()) ? words.shift().toLowerCase() : '';
   return { qty, unit, name: words.join(' ').slice(0, 200) };
 }
 

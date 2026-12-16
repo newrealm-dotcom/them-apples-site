@@ -601,7 +601,7 @@ function parseGroups(text, isIngredients) {
     if (isIngredients) {
       const { qty, rest } = parseQty(line.replace(/^[-*•]\s*/, ''));
       const words = rest.split(/\s+/);
-      const unit = qty !== null && UNITS.includes((words[0] || '').toLowerCase()) ? words.shift() : '';
+      const unit = qty !== null && UNITS.includes((words[0] || '').toLowerCase()) ? words.shift().toLowerCase() : '';
       cur.items.push({ qty, unit, name: words.join(' ').slice(0, 200) });
     } else cur.steps.push(line.replace(/^\d+[.)]\s*/, '').slice(0, 1000));
   }

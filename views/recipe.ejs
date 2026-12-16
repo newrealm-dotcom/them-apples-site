@@ -139,7 +139,7 @@
                 <% if (g.group) { %><h3 class="ing-group-title"><%= g.group %></h3><% } %>
                 <ol class="checks ing-list">
                   <% g.items.forEach(function (it, ii) { var id = 'ing-' + gi + '-' + ii; %>
-                    <li><label for="<%= id %>"><input type="checkbox" id="<%= id %>"><span><span class="qty" data-qty="<%= it.qty === null ? '' : it.qty %>"><%= fmtQty(it.qty) %></span> <%= it.unit %> <% if (it.url) { %><a class="ing-link" href="<%= it.url %>" target="_blank" rel="noopener nofollow"><%= it.name %></a><% } else { %><%= it.name %><% } %></span></label></li>
+                    <li><label for="<%= id %>"><input type="checkbox" id="<%= id %>"><span><span class="qty" data-qty="<%= it.qty === null ? '' : it.qty %>"><%= fmtQty(it.qty) %></span> <%= (it.unit || "").toLowerCase() %> <% if (it.url) { %><a class="ing-link" href="<%= it.url %>" target="_blank" rel="noopener nofollow"><%= it.name %></a><% } else { %><%= it.name %><% } %></span></label></li>
                   <% }) %>
                 </ol>
               </div>
