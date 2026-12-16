@@ -85,6 +85,7 @@ html.header-scrolled .site-header { background: var(--bg); }
   /* Our Faves: wider side margins */
   body.is-wide .wrap.our-faves-page { padding-left: 150px; padding-right: 150px; }
   body.is-wide .our-faves-page .faves-hero h1 { font-size: clamp(3rem, 5.2vw, 6rem); }
+  body.is-wide .blog-index .faves-hero h1 { font-size: clamp(2.6rem, 3.9vw, 5.2rem); white-space: normal; text-wrap: balance; } /* longer title than Our Faves: sized to fit its column */
 }
 .top-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; padding: .5rem 0; }
 /* logo: both marks share one cell and cross-fade while they shrink (no instant swap) */
@@ -1187,3 +1188,9 @@ article.blog-post { padding-top: 25px; }
 @keyframes flip-digit-bottom { 0%, 45% { transform: rotateX(90deg); } 100% { transform: rotateX(0deg); } }
 @media (prefers-reduced-motion: reduce) { .flip-digit-leaf-front, .flip-digit-leaf-back { animation: none; } }
 @media (min-width: 1024px) { .recipes-index .result-bar { padding-top: 50px; } }
+/* /blog hero uses the /our-faves layout; long filtered headings (dates, tags) may wrap */
+.blog-hero h1:not(.one-line) { white-space: normal; text-wrap: pretty; }
+.blog-hero .lede { margin: 0; }
+.blog-hero .btn-small { margin-top: 1rem; }
+@media (max-width: 900px) { .blog-index .blog-hero .lede { margin-inline: auto; } }
+@media (min-width: 901px) { .blog-index .blog-hero h1 { font-size: clamp(2.6rem, 3.9vw, 5.2rem); white-space: normal; text-wrap: balance; } }

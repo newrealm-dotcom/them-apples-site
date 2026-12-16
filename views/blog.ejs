@@ -1,14 +1,15 @@
 <%- include('partials/head') %>
 <script>(function(){try{if(window.matchMedia('(max-width: 900px)').matches){document.documentElement.setAttribute('data-blog-mobile','')}}catch(e){}})();</script>
 <div class="wrap blog-index">
-  <header class="blog-archive-hero">
-    <div class="blog-archive-copy">
+  <%# same hero layout as /our-faves %>
+  <header class="faves-hero blog-hero">
+    <div class="faves-hero-copy">
       <p class="blog-archive-kicker" aria-hidden="true">The archive</p>
       <h1<%- filtered ? "" : " class=\"one-line\"" %>><%= heading %></h1>
       <p class="lede"><%= lede %></p>
-      <% if (filtered) { %><p class="blog-archive-reset"><a class="btn btn-ghost btn-small" href="/blog">View all posts</a></p><% } %>
+      <% if (filtered) { %><a class="btn btn-ghost btn-small" href="/blog">View all posts</a><% } else if (total > 0) { %><a class="btn btn-red faves-hero-browse" href="#blog-stories">Browse the stories</a><% } %>
     </div>
-    <div class="blog-archive-slide">
+    <div class="faves-hero-mascot">
       <img src="/static/img/blog-hero.webp" alt="" width="600" height="600" fetchpriority="high">
     </div>
   </header>
@@ -29,6 +30,7 @@
       <% if (filtered) { %><a class="btn btn-red" href="/blog">Back to the archive</a><% } %>
     </div>
   <% } else { %>
+    <span id="blog-stories"></span>
     <% if (carousel.length) { %>
     <section class="blog-coverflow-wrap" aria-labelledby="blog-featured-h">
       <h2 id="blog-featured-h" class="sr">Featured stories</h2>
