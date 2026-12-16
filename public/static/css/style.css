@@ -1200,3 +1200,5 @@ article.blog-post { padding-top: 25px; }
 @media (max-width: 1399px) { .blog-hero br.desk-br { display: none; } }
 /* blog hero mascots rotate; fit each into the same square so the hero height never changes */
 .blog-hero .faves-hero-mascot img { aspect-ratio: 1 / 1; height: auto; object-fit: contain; }
+/* desktop: hero sits as close to the header as Our Faves (drops the old 2.4rem top margin) */
+@media (min-width: 901px) { .blog-index .blog-hero { margin-top: 0; } }
