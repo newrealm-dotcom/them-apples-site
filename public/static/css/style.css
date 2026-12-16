@@ -56,7 +56,7 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
 .btn, .theme-toggle { text-transform: uppercase; letter-spacing: .04em; }
 .btn:hover { transform: translateY(-1px); }
 .btn:active { transform: translateY(1px); }
-.btn-red { background: var(--red); color: #fff !important; box-shadow: 0 3px 0 var(--line); }
+.btn-red { background: var(--red-dark); color: #fff !important; box-shadow: 0 3px 0 var(--line); }
 .btn-ghost { background: var(--surface); color: var(--text) !important; }
 .btn-cream { background: var(--cream); color: var(--brown) !important; box-shadow: 0 3px 0 #000; }
 [data-theme="dark"] .btn { border-color: var(--cream); }
