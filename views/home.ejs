@@ -17,54 +17,102 @@
   </div>
 </section>
 
-<% if (promo) { %>
-<section class="promo-band" <% if (promo.image) { %>style="--promo-img:url('<%= promo.image.replace(/'/g, '%27') %>')"<% } %>>
-  <div class="wrap promo-inner">
-    <% if (promo.heading) { %><h2><%= promo.heading %></h2><% } %>
-    <% if (promo.body) { %><p><%= promo.body %></p><% } %>
-    <% if (promo.buttonLabel) { %><a class="btn btn-cream" href="<%= promo.buttonHref %>"><%= promo.buttonLabel %></a><% } %>
+<section class="wrap section" id="latest">
+  <div class="section-head"><h2>Fresh off the tree</h2></div>
+  <div class="grid"><% fresh.forEach(function(r){ %><%- include('partials/card', { r: r }) %><% }) %></div>
+  <% if (fresh.length) { %><p class="home-more-wrap"><a class="home-more" href="/recipes">View More Recipes</a></p><% } %>
+</section>
+
+<section class="home-join" aria-labelledby="home-join-h">
+  <div class="wrap home-join-inner">
+    <div class="home-join-copy">
+      <p class="home-join-kicker">Join the orchard</p>
+      <h2 id="home-join-h">Save your favorites and share your own</h2>
+      <p>Save recipes, rate what you bake, and share your own apple wins. A free account also unlocks every members-only recipe.</p>
+      <div class="home-join-actions">
+        <% if (!user) { %><a class="btn" href="/login?intent=join">Join the orchard, it&rsquo;s free</a><% } else { %><a class="btn" href="/recipes/new">Share a recipe</a><% } %>
+      </div>
+    </div>
+    <div class="home-join-art">
+      <img class="home-join-img" src="/static/img/join-crew.webp" alt="Three cartoon apples playing guitar, skateboarding and pointing in sunglasses" width="1606" height="483" loading="lazy">
+    </div>
   </div>
 </section>
-<% } %>
 
-<section class="wrap section" id="latest">
-  <div class="section-head"><h2>Fresh off the tree</h2><a href="/recipes">View all recipes →</a></div>
-  <div class="grid"><% fresh.forEach(function(r){ %><%- include('partials/card', { r: r }) %><% }) %></div>
-</section>
-
-<% if (!user) { %>
-<section class="cta-band">
-  <div class="wrap cta-inner">
-    <div><h2>Join the orchard</h2><p>A free account unlocks every members-only recipe, lets you save favorites, rate what you made, and share your own recipes.</p></div>
-    <a class="btn btn-cream" href="/login?intent=join">Join for free</a>
+<% if (promo) { %>
+<section class="home-band-section" aria-labelledby="home-band-kicker">
+  <div class="wrap">
+    <h2 id="home-band-kicker" class="home-band-kicker"><span class="home-band-kicker-accent">Check Out</span> Our Current <span class="home-band-kicker-accent">Obsession</span></h2>
+  </div>
+  <div class="home-band<%= promo.image ? '' : ' no-img' %>">
+    <div class="home-band-bg" aria-hidden="true"><% if (promo.image) { %><img class="home-band-img" src="<%= promo.image %>" alt="" loading="lazy"><% } %></div>
+    <div class="wrap home-band-inner">
+      <% if (promo.heading) { %><h3 class="home-band-title"><%= promo.heading %></h3><% } %>
+      <% if (promo.body) { %><p><%= promo.body %></p><% } %>
+      <% if (promo.buttonLabel) { %><a class="btn" href="<%= promo.buttonHref %>"<% if (/^https:/.test(promo.buttonHref)) { %> target="_blank" rel="noopener"<% } %>><%= promo.buttonLabel %></a><% } %>
+    </div>
   </div>
 </section>
 <% } %>
 
 <% if (rotd) { %>
-<section class="wrap section rotd">
-  <a class="rotd-img" href="/recipes/<%= rotd.slug %>"><%- include('partials/art', { r: rotd }) %></a>
-  <div>
-    <p class="eyebrow">Recipe of the day</p>
-    <h2><a href="/recipes/<%= rotd.slug %>"><%= rotd.title %></a></h2>
-    <p><%= rotd.description %></p>
-    <p class="muted">⏱ <%= fmtTime(rotd.totalMin) %> · <%= rotd.difficultyName %> · Serves <%= rotd.serves %><% if (rotd.best_apple) { %> · Best with <%= rotd.best_apple %><% } %></p>
-    <a class="btn btn-red" href="/recipes/<%= rotd.slug %>">Get the recipe</a>
+<section class="rotd-section" aria-labelledby="rotd-h">
+  <div class="wrap">
+    <article class="home-rotd">
+      <a class="home-rotd-img" href="/recipes/<%= rotd.slug %>" tabindex="-1" aria-hidden="true"><%- include('partials/art', { r: rotd }) %></a>
+      <div>
+        <p class="home-rotd-kicker">Recipe of the day</p>
+        <h2 id="rotd-h"><%= rotd.title %></h2>
+        <% if (rotd.description) { %><p><%= rotd.description %></p><% } %>
+        <p class="home-rotd-meta">⏱ <%= fmtTime(rotd.totalMin) %> · <%= rotd.difficultyName %> · Serves <%= rotd.serves %><% if (rotd.best_apple) { %> · Best with <%= rotd.best_apple %><% } %></p>
+        <a class="btn home-rotd-btn" href="/recipes/<%= rotd.slug %>">See the recipe</a>
+      </div>
+    </article>
   </div>
 </section>
 <% } %>
 
-<section class="wrap section">
-  <div class="section-head"><h2>Stories from the orchard</h2><a href="/blog">All posts →</a></div>
-  <div class="grid grid-3">
-    <% posts.forEach(function(p){ %>
-      <article class="post-card"><p class="muted"><%= fmtDate(p.created_at) %></p><h3><a href="/blog/<%= p.slug %>"><%= p.title %></a></h3><p><%= p.excerpt %></p><a href="/blog/<%= p.slug %>">Read more →</a></article>
-    <% }) %>
+<section class="wrap section home-blog" aria-labelledby="home-blog-h">
+  <div class="home-blog-head">
+    <div>
+      <h2 id="home-blog-h">Apples in the Wild</h2>
+      <p>Variety guides, orchard trips, kitchen experiments and apple lore, all in one place.</p>
+    </div>
+    <a class="btn btn-ghost" href="/blog">View all posts</a>
   </div>
+  <% if (!posts.length) { %><div class="empty"><p>No posts yet. Check back soon.</p></div><% } else { %>
+  <ul class="blog-cover-grid">
+    <% posts.forEach(function(p){ %>
+    <li class="blog-cover-card">
+      <a href="/blog/<%= p.slug %>" class="blog-cover-card-link">
+        <% if (p.cover) { %><img src="<%= p.cover %>" alt="" width="800" height="600" loading="lazy"><% } else { %><span class="blog-cover-card-ph"></span><% } %>
+        <span class="blog-cover-card-shade" aria-hidden="true"></span>
+        <span class="blog-cover-card-copy">
+          <span class="blog-cover-card-title"><%= p.title %></span>
+          <% if (p.topic) { %><span class="blog-cover-card-topic"><%= p.topic %></span><% } %>
+          <% if (p.excerpt) { %><span class="blog-cover-card-excerpt"><%= p.excerpt %></span><% } %>
+        </span>
+      </a>
+    </li>
+    <% }) %>
+  </ul>
+  <% } %>
 </section>
 
-<section class="wrap section intro">
-  <h2>About this orchard</h2>
-  <p>How You Like Them Apples is a home for people who think the apple deserves better than the back of the fruit bowl. Every recipe here is tested, every time is honest, and every apple variety gets a fair shake. <a href="/recipes">Browse the recipes</a> or <a href="/recipes/new">share a family favorite</a>.</p>
+<section class="wrap section home-seo" aria-labelledby="home-seo-h">
+  <div class="home-seo-card">
+    <p class="home-seo-kicker">Why How You Like Them Apples?</p>
+    <h2 id="home-seo-h">Apple recipes, variety know-how and a little orchard culture in one place</h2>
+    <div class="home-seo-copy">
+      <p>How You Like Them Apples is built for the moment you look at the fruit bowl and wonder what those apples could turn into. Some days that means a quick skillet breakfast or a snack you can pull together in ten minutes. Other days it means a weekend pie, a pan of crumble bars, a loaf of cider bread or a pot of apple butter that fills the house. The recipes are organized around real kitchen questions: which apples you have, how much time you've got and what you're in the mood for.</p>
+      <p>Start in the <a href="/recipes">recipe archive</a>, search by ingredient, or jump into a category like breakfast, pies and tarts, breads and cakes, crisps and crumbles, caramel and candy, drinks or savory dishes. Every recipe lists the apples that work best, with honest times, clear steps and a serving calculator, so you know before you start whether your apples are better for baking, sauce, snacking or slicing raw.</p>
+      <p>There's more than recipes, too. The <a href="/blog">blog</a> covers apple varieties, orchard and cider-mill trips, kitchen experiments and the odd bits of apple history that make this fruit more interesting than it gets credit for. <a href="/our-faves">Our Faves</a> rounds up the apple-inspired tools, treats and reads we actually like.</p>
+      <p>Members can save favorites, rate what they make and share their own apple wins. If you have a family pie, a caramel apple trick or a smart way to use up a bag of soft apples, <a href="/recipes/new">share a recipe</a> and help grow the collection. Whether your apples are tart, sweet, crisp or a little past their best, this site is here to help you use them well.</p>
+    </div>
+    <div class="home-seo-actions">
+      <a class="btn btn-red" href="/recipes">Browse apple recipes</a>
+      <a class="btn btn-ghost" href="/recipes/new">Share your apple win</a>
+    </div>
+  </div>
 </section>
 <%- include('partials/foot') %>

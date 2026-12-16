@@ -162,7 +162,8 @@ const notFound = res => res.status(404).render('error', { title: 'Not found', me
 // ---------- pages ----------
 app.get('/', async (req, res) => {
   const fresh = (await searchRecipes({ limit: 8 })).recipes;
-  const posts = await all("SELECT * FROM posts WHERE status = 'published' AND created_at <= now() ORDER BY created_at DESC LIMIT 3");
+  // the 3 newest blog stories (Our Faves picks live on their own page)
+  const posts = (await all(`SELECT * FROM posts WHERE status = 'published' AND created_at <= now() AND ${NOT_FAVES} ORDER BY created_at DESC LIMIT 3`)).map(blogCard);
   const promoRow = await get("SELECT value FROM settings WHERE key = 'promo'");
   const promo = promoRow ? JSON.parse(promoRow.value) : null;
   const heroRow = await get("SELECT value FROM settings WHERE key = 'hero'");

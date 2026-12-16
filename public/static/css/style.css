@@ -1209,3 +1209,98 @@ article.blog-post { padding-top: 25px; }
   .recipes-index .ri-panel { padding-top: calc(1.35rem + 50px); padding-bottom: calc(3rem + 50px); }
   body.is-recipes main#main { padding-bottom: 0; }
 }
+
+/* ===== Homepage sections after the recipe cards (modelled on Totally Gone Bananas) ===== */
+.home-more-wrap { margin: 1.5rem 0 0; text-align: center; }
+.home-more { font-weight: 900; font-size: 1.4rem; text-transform: uppercase; color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.home-more:hover { color: var(--red); }
+[data-theme="dark"] .home-more { color: var(--text); }
+[data-theme="dark"] .home-more:hover { color: var(--orange); }
+@media (min-width: 901px) { #latest.section { padding-bottom: 50px; } }
+
+/* join band */
+.home-join { padding: clamp(1.6rem, 3.5vw, 2.4rem) 0; background: var(--gold); border-block: 3px solid var(--brown); overflow: clip; color: var(--brown); }
+.home-join-inner { display: grid; grid-template-columns: 1fr; gap: clamp(1.2rem, 3vw, 2.5rem); align-items: center; justify-items: center; text-align: center; }
+.home-join-copy { width: 100%; }
+.home-join-kicker { margin: 0 0 .35rem; font-weight: 900; font-size: .95rem; letter-spacing: .04em; text-transform: uppercase; animation: home-join-rise .55s ease both; }
+.home-join-copy h2 { margin: 0 0 .55rem; font-size: clamp(1.85rem, 3.6vw, 2.75rem); line-height: 1.05; color: var(--brown); animation: home-join-rise .55s ease .06s both; }
+.home-join-copy > p { margin: 0 auto 1.15rem; max-width: 46ch; font-weight: 700; animation: home-join-rise .55s ease .12s both; }
+.home-join-actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: center; animation: home-join-rise .55s ease .18s both; }
+.home-join-actions .btn { text-transform: uppercase; background: #fff; color: var(--brown) !important; border: 3px solid var(--brown); box-shadow: 4px 4px 0 var(--brown); }
+.home-join-actions .btn:hover { box-shadow: 5px 5px 0 var(--brown); transform: translate(-1px, -1px); }
+.home-join-art { width: min(100%, 34rem); animation: home-join-float 4.5s ease-in-out infinite; }
+.home-join-img { display: block; width: 100%; height: auto; }
+@media (min-width: 901px) {
+  .home-join { padding: 50px 100px; }
+  .home-join > .wrap { padding-inline: 0; }
+  .home-join-inner { grid-template-columns: minmax(0, 35%) minmax(0, 65%); justify-items: stretch; text-align: start; }
+  .home-join-copy > p { margin-inline: 0; }
+  .home-join-actions { justify-content: flex-start; }
+  .home-join-art { width: 100%; }
+}
+@keyframes home-join-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes home-join-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .home-join-kicker, .home-join-copy h2, .home-join-copy > p, .home-join-actions, .home-join-art { animation: none; }
+}
+
+/* "Check out our current obsession" promo band */
+.home-band-section > .wrap:first-child { padding-top: 25px; }
+@media (min-width: 901px) { .home-band-section > .wrap:first-child { padding-top: 75px; } }
+.home-band-kicker { font-size: clamp(2rem, 4vw, 2.875rem); line-height: 1.05; margin: 0 0 1rem; text-align: center; text-wrap: balance; }
+.home-band-kicker-accent { color: var(--red); }
+[data-theme="dark"] .home-band-kicker-accent { color: var(--orange); }
+.home-band { position: relative; isolation: isolate; min-height: clamp(16rem, 32vw, 22rem); display: grid; align-items: center; overflow: hidden; color: #fff; }
+.home-band-bg { position: absolute; inset: 0; z-index: -1; background: var(--brown); }
+.home-band-img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: center; }
+@media (min-width: 901px) { .home-band:not(.no-img) { min-height: 0; aspect-ratio: 1920 / 774; } }
+.home-band-bg::after { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / .67); opacity: 0; transition: opacity .28s ease; }
+.home-band:hover .home-band-bg::after, .home-band:focus-within .home-band-bg::after, .home-band.no-img .home-band-bg::after { opacity: 1; }
+.home-band-inner { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: clamp(1.1rem, 2.4vw, 1.85rem); max-width: 48rem; margin-inline: auto; padding-block: clamp(2.2rem, 5vw, 3.4rem); text-align: center; transition: opacity .28s ease, transform .28s ease; }
+.home-band-title { font-family: var(--script); font-weight: 400; font-size: clamp(2rem, 4.5vw, 3.2rem); line-height: 1.15; margin: 0; text-wrap: balance; color: #fff; }
+.home-band-inner p { margin: 0; font-weight: 700; max-width: 46ch; line-height: 1.55; color: #fff; }
+.home-band-inner .btn { background: var(--gold); color: var(--brown) !important; border: 3px solid var(--brown); box-shadow: 4px 4px 0 var(--brown); }
+.home-band-inner .btn:hover { background: var(--orange); box-shadow: 5px 5px 0 var(--brown); }
+@media (hover: none), (pointer: coarse) { .home-band-bg::after { opacity: 1; } }
+@media (hover: hover) and (pointer: fine) {
+  .home-band:not(.no-img) .home-band-inner { opacity: 0; transform: translateY(.35rem); }
+  .home-band:hover .home-band-inner, .home-band:focus-within .home-band-inner { opacity: 1; transform: none; }
+}
+
+/* recipe of the day */
+.rotd-section { padding: 48px 0; background-color: var(--gold); background-image: radial-gradient(rgb(68 20 1 / .12) 2px, transparent 2.5px); background-size: 26px 26px; border-block: 3px solid var(--brown); }
+@media (min-width: 901px) { .rotd-section { padding-block: 100px; } }
+.rotd-section .wrap { display: flex; justify-content: center; }
+.home-rotd { width: min(100%, 760px); background: var(--surface); color: var(--text); border: 3px solid var(--line); border-radius: 32px; box-shadow: 8px 8px 0 var(--line); padding: clamp(1.3rem, 3vw, 2.2rem); display: grid; grid-template-columns: auto 1fr; gap: 1.5rem; align-items: center; }
+.home-rotd-img { display: block; width: clamp(7rem, 14vw, 10rem); aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 3px solid var(--line); background: var(--cream); }
+.home-rotd-img .art { width: 100%; height: 100%; object-fit: cover; display: block; }
+.home-rotd-kicker { font-weight: 900; margin: 0 0 .2rem; text-transform: uppercase; letter-spacing: .04em; font-size: .95rem; }
+.home-rotd h2 { margin: 0; }
+.home-rotd p { font-weight: 700; margin: .4rem 0 0; max-width: 50ch; }
+.home-rotd .home-rotd-meta { font-weight: 600; color: var(--muted); font-size: .92rem; }
+.home-rotd-btn { margin-top: 1rem; text-transform: uppercase; background: var(--gold); color: var(--brown) !important; border: 3px solid var(--brown); box-shadow: 4px 4px 0 var(--brown); }
+.home-rotd-btn:hover { background: var(--orange); box-shadow: 5px 5px 0 var(--brown); transform: translate(-1px, -1px); }
+
+/* blog teaser */
+.home-blog-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
+.home-blog-head h2 { margin: 0 0 .3rem; }
+.home-blog-head p { margin: 0; color: var(--muted); font-weight: 600; }
+.home-blog .btn-ghost { border-width: 3px; box-shadow: 4px 4px 0 var(--line); text-transform: uppercase; }
+
+/* "why" card */
+.home-seo { padding-top: 0; }
+.home-seo-card { border: 3px solid var(--line); border-radius: 24px; background: var(--surface); box-shadow: 7px 7px 0 var(--line); padding: clamp(1.2rem, 3vw, 2rem); }
+.home-seo-kicker { margin: 0 0 .35rem; font-size: .95rem; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; color: var(--red-dark); }
+[data-theme="dark"] .home-seo-kicker { color: var(--orange); }
+.home-seo-card h2 { margin-bottom: 1rem; }
+.home-seo-copy { display: grid; gap: .95rem; font-weight: 600; line-height: 1.65; }
+.home-seo-copy p { margin: 0; }
+.home-seo-copy a { color: var(--text); font-weight: 900; text-decoration: underline; text-underline-offset: 3px; }
+.home-seo-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; }
+
+@media (max-width: 900px) {
+  .home-rotd { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .home-rotd p { margin-inline: auto; }
+  .home-blog-head { flex-direction: column; align-items: center; text-align: center; }
+  .home-seo-actions { justify-content: center; }
+}
