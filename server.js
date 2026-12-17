@@ -646,6 +646,8 @@ app.post('/contact', async (req, res) => {
   if (req.body.website) return res.redirect('/about#contact'); // honeypot
   if (!name || !EMAIL_RE.test(email) || body.length < 5) {
     flash(req, 'err', 'Please fill in your name, a valid email and a message.');
+  } else if (!(await turnstileOk(req))) {
+    flash(req, 'err', 'Please finish the quick “are you human” check and try again.');
   } else {
     await run('INSERT INTO messages (name, email, body) VALUES (?, ?, ?)', name, email, body);
     flash(req, 'ok', 'Message received. We’ll get back to you soon.');

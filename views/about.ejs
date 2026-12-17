@@ -19,6 +19,7 @@
     <label>Email<input type="email" name="email" required value="<%= user ? user.email : '' %>"></label>
     <label>Message<textarea name="message" rows="5" required maxlength="4000"></textarea></label>
     <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+    <% if (turnstileSiteKey) { %><div class="turnstile-field"><div class="cf-turnstile" data-sitekey="<%= turnstileSiteKey %>" data-theme="light" data-action="contact"></div></div><% } %>
     <button class="btn btn-red">Send message</button>
   </form>
   </section>
