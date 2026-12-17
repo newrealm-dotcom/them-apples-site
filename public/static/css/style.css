@@ -270,7 +270,7 @@ input, select, textarea { font: inherit; color: var(--text); background: var(--s
 
 /* recipes index */
 .filters { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 10px; margin: 20px 0 8px; }
-#load-more { margin-top: 28px; }
+#load-more { margin-top: 0; }
 
 /* recipe page */
 .crumbs { font-size: .9rem; margin: 20px 0; }
@@ -1216,6 +1216,8 @@ article.blog-post { padding-top: 25px; }
 .home-more:hover { color: var(--red); }
 [data-theme="dark"] .home-more { color: var(--text); }
 [data-theme="dark"] .home-more:hover { color: var(--orange); }
+.home-more-btn { appearance: none; background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
+.home-more-btn:disabled { opacity: .6; cursor: wait; }
 @media (min-width: 901px) { #latest.section { padding-bottom: 50px; } }
 
 /* join band */

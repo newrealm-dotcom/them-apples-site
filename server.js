@@ -172,7 +172,7 @@ app.get('/', async (req, res) => {
 });
 
 app.get('/recipes', async (req, res) => {
-  const PAGE = 32; // desktop: 8 rows of 4 before Load more (and 8 more rows per click)
+  const PAGE = 8; // 8 recipes before the View More Recipes button (and 8 more per click)
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const filters = {
     q: String(req.query.q || '').trim().slice(0, 100),

@@ -122,7 +122,7 @@
     const html = await (await fetch('/recipes?' + params)).text();
     marker.parentNode.removeChild(marker);
     grid.insertAdjacentHTML('beforeend', html);
-    more.disabled = false; more.textContent = 'Load more';
+    more.disabled = false; more.textContent = 'View More Recipes';
     if (!$('.more-marker', grid)) more.hidden = true;
   });
 
