@@ -153,9 +153,9 @@ html.header-scrolled .site-header + * { border-top-width: var(--hdr-shrink); }
   .mobile-nav { display: block; }
   .top-end .top-add-recipe, .profile-chip-meta { display: none; }
   .profile-menu { border: 0; padding: 0; background: none; box-shadow: none; }
-  .brand img { width: 92px; }
+  .brand img { width: 138px; }
   html.header-scrolled .brand img { width: 60px; }
-  :root { --hdr-shrink: 32px; }
+  :root { --hdr-shrink: 78px; }
 }
 @media (max-width: 600px) {
   .theme-toggle { padding: .3rem; }
