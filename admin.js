@@ -1,6 +1,7 @@
 // Admin back office: /admin/*
 // Editors and admins ("staff") manage content; only admins manage user roles.
 const { all, get, run, loadCategories, CATEGORIES, CATEGORY_NAME, BLOG_CATEGORIES, hydrateRecipe, splitList } = require('./db');
+const ga = require('./ga');
 
 const RECIPE_STATUSES = ['published', 'draft', 'pending', 'rejected'];
 const POST_STATUSES = ['published', 'draft'];
@@ -538,6 +539,39 @@ module.exports = function mountAdmin(app, h) {
     else await run('DELETE FROM ratings WHERE user_id = ? AND recipe_id = ?', u, r);
     flash(req, 'ok', req.body.only === 'tip' ? 'Tip removed; the rating stays.' : 'Rating deleted.');
     res.redirect('/admin/tips');
+  });
+
+  // ---------- analytics (Google Analytics 4) ----------
+  const GA_PRESETS = [
+    { id: '7d', label: 'Last 7 days', days: 7 },
+    { id: '28d', label: 'Last 28 days', days: 28 },
+    { id: '90d', label: 'Last 90 days', days: 90 },
+    { id: '365d', label: 'Last 12 months', days: 365 },
+  ];
+  const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const isoDay = d => d.toISOString().slice(0, 10);
+  function gaRange(q) {
+    const today = isoDay(new Date());
+    const start = typeof q.start === 'string' ? q.start : '';
+    const end = typeof q.end === 'string' ? q.end : '';
+    if (ISO_DATE.test(start) && ISO_DATE.test(end)) {
+      const [s, e] = start <= end ? [start, end] : [end, start];
+      return { start: s, end: e > today ? today : e, preset: null };
+    }
+    const preset = GA_PRESETS.find(p => p.id === q.range) || GA_PRESETS[1];
+    const from = new Date();
+    from.setUTCDate(from.getUTCDate() - (preset.days - 1));
+    return { start: isoDay(from), end: today, preset: preset.id };
+  }
+  app.get('/admin/analytics', async (req, res) => {
+    const range = gaRange(req.query);
+    const configured = ga.gaConfig() !== null;
+    let dashboard = null;
+    let error = null;
+    if (configured) {
+      try { dashboard = await ga.fetchDashboard(range); } catch (e) { error = (e && e.message) || 'Could not load Google Analytics data'; }
+    }
+    view(res, 'analytics', { section: 'Analytics', range, presets: GA_PRESETS, today: isoDay(new Date()), configured, dashboard, error });
   });
 
   // ---------- newsletter ----------

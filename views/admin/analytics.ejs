@@ -1,0 +1,123 @@
+<%- include('_top') %>
+<%
+  var nf = new Intl.NumberFormat('en-US');
+  var n = function (v) { return nf.format(v); };
+  var pretty = function (iso) { return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
+  var gaIso = function (d) { return d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8); };
+  var dur = function (sec) { var s = Math.round(sec), m = Math.floor(s / 60); return m > 0 ? m + 'm ' + (s % 60) + 's' : s + 's'; };
+  var rankTable = function (title, rows, labelHead, valueHead, secondaryHead, empty) { return { title: title, rows: rows, labelHead: labelHead, valueHead: valueHead, secondaryHead: secondaryHead, empty: empty }; };
+%>
+<div class="admin-sec-head">
+  <div>
+    <h2>Analytics</h2>
+    <p class="muted">Google Analytics for <%= pretty(range.start) %> to <%= pretty(range.end) %>. Date-range reports can lag a day behind; the live panel updates within seconds.</p>
+  </div>
+</div>
+
+<nav class="chips ga-presets" aria-label="Date range presets">
+  <% presets.forEach(function (p) { %>
+    <a class="chip" href="/admin/analytics?range=<%= p.id %>"<%- range.preset === p.id ? ' aria-current="true"' : '' %>><%= p.label %></a>
+  <% }) %>
+</nav>
+
+<form class="ga-range" action="/admin/analytics">
+  <div class="f">
+    <label for="ga-start">From</label>
+    <input id="ga-start" name="start" type="date" value="<%= range.start %>" max="<%= range.end %>" required>
+  </div>
+  <div class="f">
+    <label for="ga-end">To</label>
+    <input id="ga-end" name="end" type="date" value="<%= range.end %>" max="<%= today %>" required>
+  </div>
+  <button class="btn btn-red" type="submit">Apply</button>
+</form>
+
+<% if (!configured) { %>
+  <div class="empty">
+    <p>Google Analytics isn’t connected yet.</p>
+    <p>Add <code>GA_PROPERTY_ID</code>, <code>GA_CLIENT_EMAIL</code> and <code>GA_PRIVATE_KEY</code> to the environment to show stats here.</p>
+  </div>
+<% } else if (error) { %>
+  <div class="empty">
+    <p>Couldn’t load Google Analytics data.</p>
+    <p class="ga-error"><%= error %></p>
+  </div>
+<% } else if (dashboard) { var d = dashboard; %>
+  <section class="ga-card ga-live">
+    <h3>Right now <small>last 30 minutes</small></h3>
+    <p class="ga-live-users"><b><%= n(d.realtime.activeUsers) %></b> active <%= d.realtime.activeUsers === 1 ? 'user' : 'users' %></p>
+    <% if (d.realtime.events.length) { %>
+      <ul class="ga-live-events">
+        <% d.realtime.events.forEach(function (e) { %><li><b><%= n(e.value) %></b> <%= e.label %></li><% }) %>
+      </ul>
+    <% } else { %>
+      <p class="ga-empty">No activity in the last 30 minutes.</p>
+    <% } %>
+  </section>
+
+  <ul class="admin-stats ga-stats">
+    <li><b><%= n(d.totals.pageViews) %></b><span>Page views</span></li>
+    <li><b><%= n(d.totals.activeUsers) %></b><span>Users</span></li>
+    <li><b><%= n(d.totals.newUsers) %></b><span>New users</span></li>
+    <li><b><%= n(d.totals.sessions) %></b><span>Sessions</span></li>
+    <li><b><%= n(d.totals.eventCount) %></b><span>Events</span></li>
+    <li><b><%= dur(d.totals.avgEngagementSeconds) %></b><span>Avg. engagement</span></li>
+  </ul>
+
+  <section class="ga-card">
+    <h3>Page views per day</h3>
+    <% if (d.daily.length) {
+         var max = Math.max.apply(null, [1].concat(d.daily.map(function (p) { return p.pageViews; })));
+         var W = 1000, H = 220, gap = d.daily.length > 120 ? 0 : 2, barW = W / d.daily.length; %>
+      <figure class="ga-chart">
+        <svg viewBox="0 0 <%= W %> <%= H %>" preserveAspectRatio="none" role="img" aria-label="Page views per day">
+          <% d.daily.forEach(function (p, i) { var h = (p.pageViews / max) * (H - 8); %>
+            <rect x="<%= i * barW + gap / 2 %>" y="<%= H - h %>" width="<%= Math.max(1, barW - gap) %>" height="<%= h %>" rx="<%= barW > 8 ? 3 : 0 %>"><title><%= pretty(gaIso(p.date)) %>: <%= n(p.pageViews) %> page views, <%= n(p.activeUsers) %> users</title></rect>
+          <% }) %>
+        </svg>
+        <figcaption>
+          <span><%= pretty(gaIso(d.daily[0].date)) %></span>
+          <span>Peak <%= n(max) %> page views/day</span>
+          <span><%= pretty(gaIso(d.daily[d.daily.length - 1].date)) %></span>
+        </figcaption>
+      </figure>
+    <% } else { %>
+      <p class="ga-empty">No traffic in this range.</p>
+    <% } %>
+  </section>
+
+  <div class="ga-grid">
+    <% [
+      rankTable('Top pages', d.topPages, 'Page', 'Views', 'Users', 'No page views in this range.'),
+      rankTable('Events', d.events, 'Event', 'Count', 'Users', 'No events in this range.'),
+      rankTable('Conversion funnel', d.conversionFunnel, 'Event', 'Count', 'Users', 'No conversion events in this range yet.'),
+      rankTable('Button clicks', d.buttons, 'Button', 'Clicks', 'Users', 'No button clicks recorded in this range.'),
+      rankTable('Form fills by name', d.forms, 'Form', 'Fills', 'Users', 'No form fills with form_name yet. New fills show here after GA4 processes them (often within a day).'),
+      rankTable('Form fills by page', d.formsByPage, 'Page', 'Fills', 'Users', 'No form fills in this range.'),
+      rankTable('Newsletter by source', d.newsletterSources, 'Source', 'Signups', 'Users', 'No newsletter signups with a source param yet.'),
+      rankTable('Signup gates by intent', d.signupIntents, 'Intent', 'Hits', 'Users', 'No signup_gate events with intent yet.'),
+      rankTable('Traffic sources', d.sources, 'Source', 'Sessions', 'Users', 'No sessions in this range.')
+    ].forEach(function (t) { var tmax = Math.max.apply(null, [1].concat(t.rows.map(function (r) { return r.value; }))); %>
+      <section class="ga-card">
+        <h3><%= t.title %></h3>
+        <% if (!t.rows.length) { %>
+          <p class="ga-empty"><%= t.empty %></p>
+        <% } else { %>
+          <table class="ga-table">
+            <thead><tr><th scope="col"><%= t.labelHead %></th><th scope="col"><%= t.valueHead %></th><th scope="col"><%= t.secondaryHead %></th></tr></thead>
+            <tbody>
+              <% t.rows.forEach(function (r) { %>
+                <tr>
+                  <td><span class="ga-bar" style="width: <%= (r.value / tmax) * 100 %>%" aria-hidden="true"></span><span class="ga-label" title="<%= r.label %>"><%= r.label %></span></td>
+                  <td><%= n(r.value) %></td>
+                  <td><%= n(r.secondary) %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        <% } %>
+      </section>
+    <% }) %>
+  </div>
+<% } %>
+<%- include('_bottom') %>

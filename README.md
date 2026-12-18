@@ -34,6 +34,8 @@ Locally, with no `DATABASE_URL` set, the site uses PGlite, a built-in copy of Po
 | `SESSION_SECRET` | Signs the login cookie. **Required in production.** | dev value locally |
 | `ADMIN_PASSWORD` / `ADMIN_EMAIL` | First admin account. In production no admin is created without it. | random locally / admin@example.com |
 | `SITE_URL` | Public URL, used in the RSS feed | Vercel production URL |
+| `GA_PROPERTY_ID` | GA4 property ID (numbers only) for the Admin → Analytics page | not set (page shows setup note) |
+| `GA_CLIENT_EMAIL` / `GA_PRIVATE_KEY` | Google service account with Viewer access to that property. Paste the key with `\n` for line breaks. | not set |
 | `PORT`, `DATA_DIR`, `UPLOAD_DIR` | Local server settings | `3000`, `./data`, `./data/uploads` |
 
 ## Pages
