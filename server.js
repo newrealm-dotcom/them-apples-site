@@ -305,9 +305,7 @@ app.get('/recipes/:slug', async (req, res) => {
   const summary = await get('SELECT AVG(stars)::float8 AS avg, COUNT(*)::int AS n FROM ratings WHERE recipe_id = ?', recipe.id);
   const mine = req.user ? ratings.find(r => r.user_id === req.user.id) : null;
   const isFav = req.user ? !!(await get('SELECT 1 FROM favorites WHERE user_id = ? AND recipe_id = ?', req.user.id, recipe.id)) : false;
-  const related = (await all(`SELECT * FROM recipes WHERE status = 'published' AND category = ? AND id != ? ORDER BY random() LIMIT 3`,
-    recipe.category, recipe.id)).map(hydrateRecipe);
-  res.render('recipe', { title: recipe.title, description: recipe.description, recipe, locked, ratings, summary, mine, isFav, related });
+  res.render('recipe', { title: recipe.title, description: recipe.description, recipe, locked, ratings, summary, mine, isFav });
 });
 
 // ---------- blog archive (works like the Totally Gone Bananas archive) ----------

@@ -172,10 +172,6 @@
     </div>
   </section>
 
-  <% if (related.length) { %>
-  <section class="section no-print rd-related"><h2>More <%= recipe.categoryName.toLowerCase() %></h2>
-    <div class="grid grid-3"><% related.forEach(function(r){ %><%- include('partials/card', { r: r }) %><% }) %></div></section>
-  <% } %>
 </article>
 <script src="/static/js/kitchen.js" defer></script>
 <%- include('partials/foot') %>

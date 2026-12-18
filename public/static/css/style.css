@@ -718,8 +718,6 @@ ol.rd-steps p { margin: .25rem 0 0; }
 .thumbs li { display: grid; gap: .25rem; font-size: .8rem; font-weight: 700; color: var(--muted); }
 .thumb-media { aspect-ratio: 4 / 3; border: 2.5px solid var(--line); border-radius: 14px; overflow: hidden; }
 .thumb-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.rd-related { margin-top: 1rem; }
-@media (min-width: 1024px) { .rd-related .grid-3 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* kitchen conversion calculator */
 .kcc { width: 100%; margin: 2.25rem 0 0; color: var(--text); background: #fff; border: 3px solid var(--line); border-radius: 28px; box-shadow: 6px 6px 0 var(--line); padding: clamp(1.1rem, 3vw, 1.75rem); }
@@ -770,7 +768,7 @@ ol.rd-steps p { margin: .25rem 0 0; }
 }
 @media print {
   .d-hero { display: block; }
-  .d-media, .rd-related { display: none !important; }
+  .d-media { display: none !important; }
   .rd .panel, .recipe-notes { box-shadow: none; border: 1px solid #000; background: #fff; }
 }
 
