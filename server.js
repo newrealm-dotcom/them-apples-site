@@ -534,6 +534,19 @@ app.post('/recipes/:slug/favorite', requireUser, async (req, res) => {
   res.redirect(`/recipes/${req.params.slug}`);
 });
 
+// editors and admins: switch a published recipe between free and Premium (members-only)
+app.post('/recipes/:slug/premium', requireUser, async (req, res) => {
+  if (!req.user.isStaff) {
+    flash(req, 'err', req.user.needsMfa ? 'Please finish the two-step check first.' : 'Only editors can change Premium.');
+    return res.redirect(`/recipes/${req.params.slug}`);
+  }
+  const premium = req.body.premium === '1' ? 1 : 0;
+  const r = await get("UPDATE recipes SET premium = ?, updated_at = now() WHERE slug = ? AND status = 'published' RETURNING id", premium, req.params.slug);
+  if (!r) return notFound(res);
+  flash(req, 'ok', premium ? 'This recipe is now Premium: free members only.' : 'This recipe is free for everyone again.');
+  res.redirect(`/recipes/${req.params.slug}`);
+});
+
 app.post('/recipes/:slug/rate', requireUser, async (req, res) => {
   const r = await get("SELECT id FROM recipes WHERE slug = ? AND status = 'published'", req.params.slug);
   if (!r) return notFound(res);

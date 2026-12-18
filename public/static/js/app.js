@@ -184,6 +184,13 @@
       });
     });
 
+    // Make Premium: show progress while the page reloads
+    $('.premium-toggle')?.addEventListener('submit', e => {
+      const b = $('button', e.currentTarget);
+      b.disabled = true; b.textContent = b.dataset.savingLabel;
+      track('button_click', { button_text: b.getAttribute('aria-pressed') === 'true' ? 'Make free' : 'Make Premium' });
+    });
+
     // favorite without reload
     const favForm = $('.fav-form');
     favForm?.addEventListener('submit', async e => {

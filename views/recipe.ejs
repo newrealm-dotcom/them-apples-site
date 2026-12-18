@@ -28,6 +28,11 @@
         <button class="btn btn-ghost" type="button" onclick="window.print()">Print</button>
         <button class="btn btn-ghost share-btn" type="button">Share</button>
         <% if (canEdit) { %><a class="btn btn-ghost" href="/recipes/<%= recipe.slug %>/edit">Edit recipe</a><% } %>
+        <% if (user && user.isStaff && recipe.status === 'published') { %>
+          <form method="post" action="/recipes/<%= recipe.slug %>/premium" class="premium-toggle"><input type="hidden" name="_csrf" value="<%= csrf %>">
+            <input type="hidden" name="premium" value="<%= recipe.premium ? 0 : 1 %>">
+            <button class="btn btn-ghost" aria-pressed="<%= !!recipe.premium %>" data-saving-label="Saving…"><%= recipe.premium ? 'Premium: on (make free)' : 'Make Premium' %></button></form>
+        <% } %>
       </div>
 
       <% if (summary.n || recipe.tagList.length) { %>
