@@ -3,6 +3,34 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
+  // Analytics: push events into the GTM dataLayer (GTM forwards them to GA4; see gtm/ in the repo).
+  const track = (event, params) => { (window.dataLayer = window.dataLayer || []).push(Object.assign({ event }, params)); };
+  const trackSave = (favorite, recipeId) => {
+    track(favorite ? 'save_recipe' : 'unsave_recipe', { recipe_id: recipeId });
+    if (favorite) track('button_click', { button_text: 'Save recipe', recipe_id: recipeId });
+  };
+  const hasAccount = /(?:^|;\s*)ha=1/.test(document.cookie);
+  // Join / sign-in links are signup gates: count the click and what the visitor wanted to do.
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="/login"]');
+    if (a) {
+      const url = new URL(a.href, location.href);
+      const next = url.searchParams.get('next') || '';
+      const intent = url.searchParams.get('intent') === 'join' && !hasAccount ? 'join'
+        : /#made-it|%23made-it/.test(next) ? 'rate'
+        : /^\/recipes\/new/.test(next) ? 'submit'
+        : /^\/recipes\//.test(next) ? (a.textContent.includes('Save') ? 'save' : 'recipe')
+        : 'sign_in';
+      const text = a.textContent.replace(/\s+/g, ' ').trim().slice(0, 80);
+      track('button_click', { button_text: text + (a.textContent.includes('Save') ? ' (signed out)' : ''), intent });
+      track('signup_gate', { intent, path: location.pathname });
+      return;
+    }
+    // Any other element can opt in with data-track="Button name".
+    const t = e.target.closest('[data-track]');
+    if (t) track('button_click', { button_text: t.dataset.track });
+  });
+
   // dark mode
   const themeBtn = $('.theme-toggle');
   const syncTheme = () => {
@@ -69,7 +97,8 @@
     try {
       const res = await fetch(f.action, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)) });
       if (!res.ok) throw new Error();
-      const { favorite } = await res.json();
+      const { favorite, recipe_id } = await res.json();
+      trackSave(favorite, recipe_id);
       btn.setAttribute('aria-pressed', String(favorite));
       btn.setAttribute('aria-label', (favorite ? 'Remove from favorites' : 'Save to favorites') + btn.getAttribute('aria-label').replace(/^[^:]*/, ''));
     } catch (err) { f.submit(); }
@@ -165,7 +194,8 @@
         body: new URLSearchParams(new FormData(favForm)),
       });
       if (!res.ok) return favForm.submit();
-      const { favorite } = await res.json();
+      const { favorite, recipe_id } = await res.json();
+      trackSave(favorite, recipe_id);
       const btn = $('.fav-btn', favForm);
       btn.textContent = favorite ? '♥ Saved' : '♡ Save';
       btn.setAttribute('aria-pressed', favorite);

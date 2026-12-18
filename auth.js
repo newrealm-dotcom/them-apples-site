@@ -52,7 +52,7 @@ function totpCheck(secret, code, lastStep) {
 }
 
 module.exports = function mountAuth(app, h) {
-  const { flash, safeNext, turnstileOk, siteUrl } = h;
+  const { flash, track, safeNext, turnstileOk, siteUrl } = h;
   const secureCookie = process.env.NODE_ENV === 'production';
   const rememberHasAccount = res => res.cookie('ha', '1', { maxAge: 365 * 864e5, sameSite: 'lax', secure: secureCookie });
   const ipOf = req => String(req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.ip || '').trim();
@@ -110,8 +110,10 @@ module.exports = function mountAuth(app, h) {
   }
 
   // last step for every sign-in method
-  async function finishSignIn(req, res, user, next, created) {
+  async function finishSignIn(req, res, user, next, created, method) {
     rememberHasAccount(res);
+    track(req, 'login_complete', { method });
+    if (created) track(req, 'form_fill', { form_name: 'member_signup', method });
     const staff = user.role === 'admin' || user.role === 'editor';
     req.session.userId = user.id;
     req.session.mfaOk = false;
@@ -165,6 +167,8 @@ module.exports = function mountAuth(app, h) {
     const sent = await sendSignInEmail(email, `${siteUrl}/auth/link?t=${linkToken}`, code);
     if (!sent.ok) return fail(sent.error, 503);
     req.session.loginEmail = email;
+    track(req, 'sign_up_start', { method: 'email', intent: intent || undefined });
+    track(req, 'form_fill', { form_name: 'login_email', intent: intent || undefined });
     res.render('login', { title: 'Check your email', intent, lede: '', hasAccount: res.locals.hasAccount, submitLabel: '', next, email, error: null, step: 'code', mode: 'email', failed: false });
   });
 
@@ -176,7 +180,7 @@ module.exports = function mountAuth(app, h) {
     await run('UPDATE login_codes SET used_at = now() WHERE id = ?', row.id);
     const { user, created } = await accountFor(row.email);
     if (!user) return res.redirect('/login?error=link');
-    await finishSignIn(req, res, user, safeNext(row.next), created);
+    await finishSignIn(req, res, user, safeNext(row.next), created, 'email_link');
   });
 
   // step 2b: the 6-digit code
@@ -195,7 +199,7 @@ module.exports = function mountAuth(app, h) {
     await run('UPDATE login_codes SET used_at = now() WHERE id = ?', row.id);
     delete req.session.loginEmail;
     const { user, created } = await accountFor(email);
-    await finishSignIn(req, res, user, safeNext(row.next || next), created);
+    await finishSignIn(req, res, user, safeNext(row.next || next), created, 'email_code');
   });
 
   // backup: password sign-in for existing accounts
@@ -207,7 +211,7 @@ module.exports = function mountAuth(app, h) {
     if (await limited('pw:' + id.toLowerCase(), 10, 15) || await limited('pw-ip:' + ipOf(req), 30, 15)) return failPw('Too many tries. Wait a few minutes and try again.', 429);
     const user = await get('SELECT * FROM users WHERE lower(email) = lower(?) OR lower(username) = lower(?)', id, id);
     if (!user || !bcrypt.compareSync(password, user.password_hash)) return failPw('That email and password don’t match.');
-    await finishSignIn(req, res, user, next, false);
+    await finishSignIn(req, res, user, next, false, 'password');
   });
   // old join form posts here; send people to the email sign-in
   app.post('/join', (req, res) => res.redirect('/login?intent=join'));

@@ -88,3 +88,20 @@ Roles: members submit recipes for review. Editors manage all content and publish
 - Set `SESSION_SECRET` and `ADMIN_PASSWORD`. Recipe photos are limited to 4 MB because Vercel caps uploads at 4.5 MB.
 - Have the Terms and Privacy pages reviewed. They're placeholders.
 - Connect the newsletter list to an email service, and point Merch at a real store.
+
+## Analytics events
+
+The site pushes these events into the Google Tag Manager `dataLayer`, and the GTM container forwards them to GA4. They fill the tables on **Admin → Analytics**.
+
+| Event | When | Params |
+| --- | --- | --- |
+| `newsletter_signup` | Footer or profile newsletter signup succeeds | `source` |
+| `form_fill` | Newsletter, sign-in email, new member, "I made it" rating, contact form | `form_name`, `source`, `intent`, `method`, `recipe_id` |
+| `sign_up_start` | Sign-in / join email sent | `method`, `intent` |
+| `login_complete` | Any sign-in finishes | `method` |
+| `signup_gate` | Members-only recipe viewed signed out, or a Join / Sign-in link clicked | `intent`, `recipe_id`, `path` |
+| `save_recipe` / `unsave_recipe` | Favorite toggled | `recipe_id` |
+| `cook_log` | "I made it" rating saved | `recipe_id`, `rating` |
+| `button_click` | Save, I made it, Join / Sign-in links, anything with `data-track="Name"` | `button_text`, `intent`, `recipe_id` |
+
+Form and server actions are queued in the session (`track()` in `server.js`) and pushed on the next page, so only actions that succeed are counted. `gtm/hylta-conversion-events.json` holds the matching GTM tags, triggers and variables (import with **Merge**). In GA4, register `button_text`, `form_name`, `source` and `intent` as event-scoped custom dimensions so the admin tables can group by them.

@@ -9,6 +9,9 @@
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
 </script>
+<% var queuedGa = typeof gaEvents === 'function' ? gaEvents() : []; if (queuedGa.length) { %>
+<script>(window.dataLayer = window.dataLayer || []).push.apply(window.dataLayer, <%- JSON.stringify(queuedGa).replace(/</g, '\\u003c') %>);</script>
+<% } %>
 <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
         c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
@@ -49,7 +52,7 @@
         </nav>
         <div class="mobile-nav-actions">
           <% if (!user) { %><a class="btn btn-ghost" href="<%= hasAccount ? '/login' : '/login?intent=join' %>"><%= hasAccount ? 'Sign in' : 'Join' %></a><% } %>
-          <a class="btn btn-red" href="/recipes/new">Add a recipe</a>
+          <a class="btn btn-red" href="/recipes/new" data-track="Add a recipe">Add a recipe</a>
         </div>
       </div>
     </div>
@@ -78,7 +81,7 @@
           </div>
         </div>
       <% } %>
-      <a class="btn btn-small top-add-recipe<%= user ? ' btn-red' : ' btn-ghost' %>" href="/recipes/new">Add a recipe</a>
+      <a class="btn btn-small top-add-recipe<%= user ? ' btn-red' : ' btn-ghost' %>" href="/recipes/new" data-track="Add a recipe">Add a recipe</a>
       <% if (!user) { %><a class="top-sign-in" href="<%= hasAccount ? '/login' : '/login?intent=join' %>"><%= hasAccount ? 'Sign in' : 'Join' %></a><% } %>
     </div>
   </div>

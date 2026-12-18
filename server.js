@@ -97,6 +97,8 @@ app.use(async (req, res, next) => {
   res.locals.blogCategories = BLOG_CATEGORIES;
   res.locals.flash = req.session.flash || null;
   req.session.flash = null;
+  // queued GA events are read (and cleared) only when a page actually renders them in <head>
+  res.locals.gaEvents = () => { const ev = req.session.ga || []; if (ev.length) req.session.ga = null; return ev; };
   res.locals.fmtTime = fmtTime;
   res.locals.fmtDate = fmtDate;
   res.locals.fmtQty = fmtQty;
@@ -119,6 +121,13 @@ app.use((req, res, next) => {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function flash(req, type, text) { req.session.flash = { type, text }; }
+// Queue a dataLayer event for the next rendered page (GTM sends it to GA4).
+// Used after a POST + redirect so only actions that really succeeded get counted.
+function track(req, event, params) {
+  const q = req.session.ga || [];
+  q.push({ event, ...params });
+  req.session.ga = q.slice(-10);
+}
 function requireUser(req, res, next) {
   if (req.user) return next();
   res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
@@ -290,6 +299,7 @@ app.get('/recipes/:slug', async (req, res) => {
   if (raw.status !== 'published' && !isOwner && !(req.user && req.user.isStaff)) return notFound(res);
   const recipe = hydrateRecipe(raw);
   const locked = !!recipe.premium && !req.user;
+  if (locked) track(req, 'signup_gate', { intent: 'recipe', recipe_id: recipe.id, path: req.path });
   const ratings = await all(`SELECT ra.*, u.username FROM ratings ra JOIN users u ON u.id = ra.user_id
     WHERE ra.recipe_id = ? ORDER BY ra.created_at DESC`, recipe.id);
   const summary = await get('SELECT AVG(stars)::float8 AS avg, COUNT(*)::int AS n FROM ratings WHERE recipe_id = ?', recipe.id);
@@ -483,7 +493,7 @@ app.get('/terms', (req, res) => res.render('legal', { title: 'Terms of Use', kin
 app.get('/policy', (req, res) => res.render('legal', { title: 'Privacy Policy', kind: 'policy' }));
 
 // ---------- auth ----------
-require('./auth')(app, { flash, safeNext, turnstileOk, siteUrl: SITE_URL });
+require('./auth')(app, { flash, track, safeNext, turnstileOk, siteUrl: SITE_URL });
 
 app.post('/logout', (req, res) => {
   req.session = null;
@@ -503,7 +513,10 @@ app.get('/profile', requireUser, async (req, res) => {
 
 app.post('/profile', requireUser, async (req, res) => {
   await run('UPDATE users SET bio = ? WHERE id = ?', String(req.body.bio || '').slice(0, 280), req.user.id);
-  if (req.body.newsletter) await run("INSERT INTO subscribers (email, source) VALUES (lower(?), 'profile') ON CONFLICT DO NOTHING", req.user.email);
+  if (req.body.newsletter) {
+    const added = await get("INSERT INTO subscribers (email, source) VALUES (lower(?), 'profile') ON CONFLICT DO NOTHING RETURNING email", req.user.email);
+    if (added) { track(req, 'newsletter_signup', { source: 'profile' }); track(req, 'form_fill', { form_name: 'newsletter', source: 'profile' }); }
+  }
   else await run('DELETE FROM subscribers WHERE email = lower(?)', req.user.email);
   flash(req, 'ok', 'Profile saved.');
   res.redirect('/profile');
@@ -515,7 +528,9 @@ app.post('/recipes/:slug/favorite', requireUser, async (req, res) => {
   const exists = await get('SELECT 1 FROM favorites WHERE user_id = ? AND recipe_id = ?', req.user.id, r.id);
   if (exists) await run('DELETE FROM favorites WHERE user_id = ? AND recipe_id = ?', req.user.id, r.id);
   else await run('INSERT INTO favorites (user_id, recipe_id) VALUES (?, ?) ON CONFLICT DO NOTHING', req.user.id, r.id);
-  if ((req.get('accept') || '').includes('application/json')) return res.json({ favorite: !exists });
+  if ((req.get('accept') || '').includes('application/json')) return res.json({ favorite: !exists, recipe_id: r.id });
+  track(req, exists ? 'unsave_recipe' : 'save_recipe', { recipe_id: r.id });
+  if (!exists) track(req, 'button_click', { button_text: 'Save recipe', recipe_id: r.id });
   res.redirect(`/recipes/${req.params.slug}`);
 });
 
@@ -532,6 +547,9 @@ app.post('/recipes/:slug/rate', requireUser, async (req, res) => {
     ON CONFLICT (user_id, recipe_id) DO UPDATE SET stars = excluded.stars, tip = excluded.tip, created_at = now()`,
     req.user.id, r.id, stars, tip);
   flash(req, 'ok', 'Thanks for telling us how it went!');
+  track(req, 'cook_log', { recipe_id: r.id, rating: stars });
+  track(req, 'form_fill', { form_name: 'cook_log', recipe_id: r.id });
+  track(req, 'button_click', { button_text: 'I made it!', recipe_id: r.id });
   res.redirect(`/recipes/${req.params.slug}#made-it`);
 });
 
@@ -635,6 +653,8 @@ app.post('/subscribe', async (req, res) => {
   else {
     await run('INSERT INTO subscribers (email, source) VALUES (?, ?) ON CONFLICT DO NOTHING', email, 'footer');
     flash(req, 'ok', 'You’re on the list. Fresh picks are headed your way.');
+    track(req, 'newsletter_signup', { source: 'footer' });
+    track(req, 'form_fill', { form_name: 'newsletter', source: 'footer' });
   }
   res.redirect(safeNext(req.body.back, '/') + '#newsletter');
 });
@@ -651,6 +671,7 @@ app.post('/contact', async (req, res) => {
   } else {
     await run('INSERT INTO messages (name, email, body) VALUES (?, ?, ?)', name, email, body);
     flash(req, 'ok', 'Message received. We’ll get back to you soon.');
+    track(req, 'form_fill', { form_name: 'contact' });
   }
   res.redirect('/about#contact');
 });
