@@ -50,7 +50,11 @@ async function accessToken(config) {
   try {
     signature = createSign('RSA-SHA256').update(unsigned).sign(config.privateKey, 'base64url');
   } catch (e) {
-    throw new Error('GA_PRIVATE_KEY couldn’t be read. Paste the private_key value from the service account’s JSON key file, starting with -----BEGIN PRIVATE KEY-----.');
+    // Describe the shape of the value only; never echo any of the key itself.
+    const raw = process.env.GA_PRIVATE_KEY || '';
+    const k = config.privateKey;
+    const shape = `saved value is ${raw.length} characters; BEGIN line ${/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(k) ? 'found' : 'missing'}; END line ${/-----END [A-Z ]*PRIVATE KEY-----/.test(k) ? 'found' : 'missing'}`;
+    throw new Error(`GA_PRIVATE_KEY couldn’t be read (${shape}). Paste the private_key value from the service account’s JSON key file, starting with -----BEGIN PRIVATE KEY----- and ending with -----END PRIVATE KEY-----. A full key is about 1,700 characters.`);
   }
 
   const res = await fetch(TOKEN_URL, {
