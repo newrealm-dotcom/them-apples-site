@@ -6,10 +6,32 @@ const { createSign } = require('node:crypto');
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const SCOPE = 'https://www.googleapis.com/auth/analytics.readonly';
 
+const stripQuotes = s => s.trim().replace(/^(['"])([\s\S]*)\1$/, '$2').trim();
+
+// Accepts the key however it was pasted: the bare value, the value wrapped in quotes,
+// the whole service-account JSON file, literal "\n" sequences, or line breaks flattened to spaces.
+function normalizePrivateKey(raw) {
+  let key = stripQuotes(raw || '');
+  if (key.startsWith('{')) {
+    try { key = JSON.parse(key).private_key || ''; } catch (e) { /* not JSON after all */ }
+  }
+  key = key.replace(/\\n/g, '\n').replace(/\r/g, '').trim();
+  const m = key.match(/-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/);
+  if (!m) return key;
+  const body = m[2].replace(/\s+/g, '');
+  return `-----BEGIN ${m[1]}-----\n${body.match(/.{1,64}/g).join('\n')}\n-----END ${m[1]}-----\n`;
+}
+
+function clientEmailFrom(raw, keyRaw) {
+  const email = stripQuotes(raw || '');
+  if (email) return email;
+  try { return JSON.parse(stripQuotes(keyRaw || '')).client_email || ''; } catch (e) { return ''; }
+}
+
 function gaConfig() {
-  const propertyId = (process.env.GA_PROPERTY_ID || '').trim();
-  const clientEmail = (process.env.GA_CLIENT_EMAIL || '').trim();
-  const privateKey = (process.env.GA_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim();
+  const propertyId = stripQuotes(process.env.GA_PROPERTY_ID || '').replace(/^properties\//, '');
+  const clientEmail = clientEmailFrom(process.env.GA_CLIENT_EMAIL, process.env.GA_PRIVATE_KEY);
+  const privateKey = normalizePrivateKey(process.env.GA_PRIVATE_KEY);
   if (!propertyId || !clientEmail || !privateKey) return null;
   return { propertyId, clientEmail, privateKey };
 }
@@ -24,7 +46,12 @@ async function accessToken(config) {
   const unsigned = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({
     iss: config.clientEmail, scope: SCOPE, aud: TOKEN_URL, iat: now, exp: now + 3600,
   })}`;
-  const signature = createSign('RSA-SHA256').update(unsigned).sign(config.privateKey, 'base64url');
+  let signature;
+  try {
+    signature = createSign('RSA-SHA256').update(unsigned).sign(config.privateKey, 'base64url');
+  } catch (e) {
+    throw new Error('GA_PRIVATE_KEY couldn’t be read. Paste the private_key value from the service account’s JSON key file, starting with -----BEGIN PRIVATE KEY-----.');
+  }
 
   const res = await fetch(TOKEN_URL, {
     method: 'POST',
