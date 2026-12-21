@@ -104,4 +104,6 @@ The site pushes these events into the Google Tag Manager `dataLayer`, and the GT
 | `cook_log` | "I made it" rating saved | `recipe_id`, `rating` |
 | `button_click` | Save, I made it, Join / Sign-in links, anything with `data-track="Name"` | `button_text`, `intent`, `recipe_id` |
 
+Tag Manager only loads after a visitor accepts analytics cookies in the consent banner (`public/static/js/consent.js`, `loadGtm()` in `views/partials/head.ejs`), so visitors who decline or ignore it are not counted.
+
 Form and server actions are queued in the session (`track()` in `server.js`) and pushed on the next page, so only actions that succeed are counted. `gtm/hylta-conversion-events.json` holds the matching GTM tags, triggers and variables (import with **Merge**). In GA4, register `button_text`, `form_name`, `source` and `intent` as event-scoped custom dimensions so the admin tables can group by them.

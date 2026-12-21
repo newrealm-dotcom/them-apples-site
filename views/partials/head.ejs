@@ -5,11 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <% var isAdminPage = typeof path === 'string' && /^\/admin(\/|$)/.test(path); %>
 <% if (!isAdminPage) { /* no tracking on admin pages, so staff visits don't skew GA4 or Clarity */ %>
-<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KJ6DCZSL"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
+  // Nothing tracks until the visitor accepts analytics cookies (banner: /static/js/consent.js)
+  function loadGtm() {
+    if (window.gtmLoaded) return;
+    window.gtmLoaded = true;
+    dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-KJ6DCZSL';
+    document.head.appendChild(s);
+  }
+  (function () {
+    var ok = false;
+    try { ok = localStorage.getItem('stcm.consent.analytics') === 'true'; } catch (e) {}
+    gtag('consent', 'default', { analytics_storage: ok ? 'granted' : 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+    if (ok) loadGtm();
+  })();
 </script>
 <% var queuedGa = typeof gaEvents === 'function' ? gaEvents() : []; if (queuedGa.length) { %>
 <script>(window.dataLayer = window.dataLayer || []).push.apply(window.dataLayer, <%- JSON.stringify(queuedGa).replace(/</g, '\\u003c') %>);</script>
@@ -24,7 +39,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Nunito+Sans:wght@400;700;800;900&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/style.css">
-<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<% if (!isAdminPage) { %><link rel="stylesheet" href="/static/vendor/silktide-consent-manager-2.0.1/silktide-consent-manager.css">
+<% } %><script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body class="<%= path.indexOf('/admin') === 0 ? 'is-admin is-wide' : path === '/' ? 'is-home is-wide' : path === '/recipes' ? 'is-recipes is-wide' : (/^\/recipes\/[^/]+$/.test(path) && path !== '/recipes/new') ? 'is-recipe is-wide' : (['/blog','/our-faves','/about','/profile','/terms','/policy'].indexOf(path) > -1 ? 'is-wide' : '') %><%= path.indexOf('/recipes') === 0 ? ' in-recipes' : '' %>">
 <a class="skip" href="#main">Skip to content</a>

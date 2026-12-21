@@ -30,6 +30,7 @@
     <ul class="footer-links footer-links-legal">
       <li><a href="/terms">Terms</a></li>
       <li><a href="/policy">Privacy</a></li>
+      <% if (!/^\/admin(\/|$)/.test(path)) { %><li><button type="button" data-cookie-settings>Cookie settings</button></li><% } %>
     </ul>
   </nav>
   <div class="footer-callouts">
@@ -53,5 +54,7 @@
   <a href="#" class="footer-top" aria-label="Back to top" onclick="window.scrollTo({top:0});return false;"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
 </footer>
 <script src="/static/js/app.js" defer></script>
+<% if (!/^\/admin(\/|$)/.test(path)) { %><script src="/static/vendor/silktide-consent-manager-2.0.1/silktide-consent-manager.js" defer></script>
+<script src="/static/js/consent.js" defer></script><% } %>
 </body>
 </html>

@@ -247,6 +247,11 @@ input, select, textarea { font: inherit; color: var(--text); background: var(--s
 .footer-links { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; }
 .footer-links a { font-family: var(--slab); font-weight: 800; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; border-bottom: 2px solid currentColor; padding-bottom: 2px; }
 .footer-links a:hover, .footer-links a:focus-visible { border-bottom-width: 3px; }
+.footer-links button { appearance: none; background: none; border: 0; border-bottom: 2px solid currentColor; border-radius: 0; margin: 0; padding: 0 0 2px; color: #441401; font-family: var(--slab); font-weight: 800; font-size: 13px; line-height: normal; vertical-align: baseline; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.footer-links button:hover, .footer-links button:focus-visible { border-bottom-width: 3px; }
+/* cookie consent banner: same look as Bananas, in apple brown (body prefix beats the vendor file) */
+body #stcm-wrapper { --primaryColor: #441401; --backgroundColor: #FFFFFF; --textColor: #441401; --iconColor: #441401; --iconBackgroundColor: #FFFFFF; --backdropBackgroundColor: #00000080; --backdropBackgroundBlur: 5px; --fontFamily: Helvetica Neue, Segoe UI, Arial, sans-serif; --boxShadow: -5px 5px 10px 0px #00000012, 0px 0px 50px 0px #0000001a; }
+@media print { #stcm-wrapper { display: none !important; } }
 .footer-callouts { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 12px 40px; max-width: 860px; margin: 40px auto 44px; font-size: 15px; }
 .footer-callouts p { margin: 0; }
 .footer-callouts a { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
