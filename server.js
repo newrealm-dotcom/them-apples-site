@@ -707,6 +707,33 @@ ${items.map(i => `<item><title>${esc(i.title)}</title><link>${i.link}</link><gui
 </channel></rss>`);
 });
 
+// ---------- sitemap ----------
+app.get('/sitemap.xml', async (req, res) => {
+  const day = d => new Date(d).toISOString().slice(0, 10);
+  const recipes = await all("SELECT slug, GREATEST(created_at, updated_at) AS mod FROM recipes WHERE status = 'published' ORDER BY created_at DESC");
+  const posts = await all("SELECT slug, GREATEST(created_at, updated_at) AS mod FROM posts WHERE status = 'published' AND created_at <= now() ORDER BY created_at DESC");
+  const newest = [...recipes, ...posts].reduce((m, r) => (new Date(r.mod) > m ? new Date(r.mod) : m), new Date(0));
+  const latestRecipe = recipes.reduce((m, r) => (new Date(r.mod) > m ? new Date(r.mod) : m), new Date(0));
+  const latestPost = posts.reduce((m, r) => (new Date(r.mod) > m ? new Date(r.mod) : m), new Date(0));
+  const url = (path, mod) => `  <url><loc>${SITE_URL}${path}</loc>${mod && mod.getTime() ? `<lastmod>${day(mod)}</lastmod>` : ''}</url>`;
+  const urls = [
+    url('/', newest),
+    url('/recipes', latestRecipe),
+    url('/blog', latestPost),
+    url('/our-faves'),
+    url('/about'),
+    url('/terms'),
+    url('/policy'),
+    ...recipes.map(r => url(`/recipes/${encodeURIComponent(r.slug)}`, new Date(r.mod))),
+    ...posts.map(p => url(`/blog/${encodeURIComponent(p.slug)}`, new Date(p.mod)))
+  ];
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.join('\n')}
+</urlset>`);
+});
+
 // ---------- errors ----------
 app.use((req, res) => notFound(res));
 app.use((err, req, res, next) => {
