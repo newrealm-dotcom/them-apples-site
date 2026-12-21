@@ -495,7 +495,7 @@ app.get('/api/faves', async (req, res) => {
 app.get('/about', (req, res) => res.render('about', { title: 'About' }));
 // Merch lives on the WooCommerce store now; old /merch links go there
 app.get('/merch', (req, res) => res.redirect(301, 'https://store.howyoulikethemapples.com/'));
-app.get('/terms', (req, res) => res.render('legal', { title: 'Terms of Use', kind: 'terms' }));
+app.get('/terms', (req, res) => res.render('legal', { title: 'Terms of Service', description: 'Terms for using How You Like Them Apples and the merch store.', kind: 'terms' }));
 app.get('/policy', (req, res) => res.render('legal', { title: 'Privacy Policy', kind: 'policy' }));
 
 // ---------- auth ----------
