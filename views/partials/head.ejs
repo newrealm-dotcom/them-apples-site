@@ -14,13 +14,7 @@
 <% var queuedGa = typeof gaEvents === 'function' ? gaEvents() : []; if (queuedGa.length) { %>
 <script>(window.dataLayer = window.dataLayer || []).push.apply(window.dataLayer, <%- JSON.stringify(queuedGa).replace(/</g, '\\u003c') %>);</script>
 <% } %>
-<script type="text/javascript">
-    (function(c,l,a,r,i,t,y){
-        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-    })(window, document, "clarity", "script", "zv1vxy6euu");
-</script>
+<%# Microsoft Clarity (project zv1vxy6euu) loads through GTM-KJ6DCZSL, so it is not added here. %>
 <% } %>
 <title><%= title ? title + ' · How You Like Them Apples' : 'How You Like Them Apples · Apple recipes with attitude' %></title>
 <meta name="description" content="<%= typeof description !== 'undefined' && description ? description : 'Tested apple recipes for every season, orchard stories, growing guides and a community of apple lovers.' %>">
