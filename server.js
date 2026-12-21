@@ -496,7 +496,7 @@ app.get('/about', (req, res) => res.render('about', { title: 'About' }));
 // Merch lives on the WooCommerce store now; old /merch links go there
 app.get('/merch', (req, res) => res.redirect(301, 'https://store.howyoulikethemapples.com/'));
 app.get('/terms', (req, res) => res.render('legal', { title: 'Terms of Service', description: 'Terms for using How You Like Them Apples and the merch store.', kind: 'terms' }));
-app.get('/policy', (req, res) => res.render('legal', { title: 'Privacy Policy', kind: 'policy' }));
+app.get('/policy', (req, res) => res.render('legal', { title: 'Privacy Policy', description: 'What information How You Like Them Apples collects, how we use it and the choices you have.', kind: 'policy' }));
 
 // ---------- auth ----------
 require('./auth')(app, { flash, track, safeNext, turnstileOk, siteUrl: SITE_URL });
