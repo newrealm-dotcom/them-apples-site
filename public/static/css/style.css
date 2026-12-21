@@ -256,6 +256,11 @@ input, select, textarea { font: inherit; color: var(--text); background: var(--s
 .footer-copy { margin: 0; font-size: 13px; }
 .footer-copy a { text-decoration: underline; text-underline-offset: 3px; }
 .footer-copy strong { font-weight: 800; }
+.footer-base { position: relative; }
+.footer-social { display: flex; justify-content: center; gap: 5px; margin-top: 20px; }
+.footer-social a { display: grid; place-items: center; width: 40px; height: 40px; border: 2.5px solid #441401; border-radius: 50%; background: #FFF9EE; text-decoration: none; transition: transform .15s ease, background .15s ease, box-shadow .15s ease; }
+.footer-social a:hover { background: #EE9851; transform: translate(-1px, -1px); box-shadow: 3px 3px 0 #441401; }
+@media (min-width: 901px) { .footer-social { position: absolute; right: 26px; top: 50%; margin: -20px 0 0; } }
 .site-footer .footer-top { position: absolute; right: 24px; bottom: 24px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: #441401; color: #DDC03C; box-shadow: 3px 3px 0 rgba(68, 20, 1, .35); }
 .footer-top svg { color: #DDC03C; }
 .footer-mascot { display: block; width: 180px; height: auto; margin: 32px auto 0; }
