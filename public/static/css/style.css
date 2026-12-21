@@ -1215,7 +1215,7 @@ article.blog-post { padding-top: 25px; }
 [data-theme="dark"] .home-more { color: var(--text); }
 [data-theme="dark"] .home-more:hover { color: var(--orange); }
 .home-more-btn { appearance: none; background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
-.home-more-btn:disabled { opacity: .6; cursor: wait; }
+.home-more-btn:disabled, .home-more-btn[aria-disabled="true"] { opacity: .6; cursor: wait; }
 @media (min-width: 901px) { #latest.section { padding-bottom: 50px; } }
 
 /* join band */

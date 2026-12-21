@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<% var isAdminPage = typeof path === 'string' && /^\/admin(\/|$)/.test(path); %>
+<% if (!isAdminPage) { /* no tracking on admin pages, so staff visits don't skew GA4 or Clarity */ %>
 <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KJ6DCZSL"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
@@ -19,9 +21,11 @@
         y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
     })(window, document, "clarity", "script", "zv1vxy6euu");
 </script>
+<% } %>
 <title><%= title ? title + ' · How You Like Them Apples' : 'How You Like Them Apples · Apple recipes with attitude' %></title>
 <meta name="description" content="<%= typeof description !== 'undefined' && description ? description : 'Tested apple recipes for every season, orchard stories, growing guides and a community of apple lovers.' %>">
-<link rel="icon" href="/static/img/favicon.png">
+<% if (!isAdminPage && !(typeof noCanonical !== 'undefined' && noCanonical) && typeof siteUrl === 'string') { %><link rel="canonical" href="<%= siteUrl + (typeof canonicalPath === 'string' && canonicalPath ? canonicalPath : path) %>">
+<% } %><link rel="icon" href="/static/img/favicon.png">
 <link rel="alternate" type="application/rss+xml" title="How You Like Them Apples" href="/feed.xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Nunito+Sans:wght@400;700;800;900&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">

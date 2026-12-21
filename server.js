@@ -91,6 +91,7 @@ app.use(async (req, res, next) => {
   res.locals.user = req.user;
   res.locals.csrf = req.session.csrf;
   res.locals.path = req.path;
+  res.locals.siteUrl = SITE_URL;
   res.locals.turnstileSiteKey = process.env.TURNSTILE_SITE_KEY || '';
   res.locals.hasAccount = /(?:^|;\s*)ha=1/.test(req.headers.cookie || '');
   res.locals.categories = CATEGORIES;
@@ -166,7 +167,7 @@ async function recipeOfTheDay() {
   const day = Math.floor(Date.now() / 86400000);
   return hydrateRecipe(free[day % free.length]);
 }
-const notFound = res => res.status(404).render('error', { title: 'Not found', message: 'That page fell off the tree. Try the recipes instead.' });
+const notFound = res => res.status(404).render('error', { noCanonical: true, title: 'Not found', message: 'That page fell off the tree. Try the recipes instead.' });
 
 // ---------- pages ----------
 app.get('/', async (req, res) => {
@@ -193,7 +194,14 @@ app.get('/recipes', async (req, res) => {
   const favIds = req.user ? new Set((await all('SELECT recipe_id FROM favorites WHERE user_id = ?', req.user.id)).map(r => r.recipe_id)) : new Set();
   const hasMore = page * PAGE < total;
   if (req.query.partial) return res.render('partials/card-list', { recipes, favIds, hasMore, page });
-  res.render('recipes', { title: 'Recipes', filters, total, recipes, favIds, hasMore, page, tags: await allTags() });
+  // Real link for "View More Recipes" so crawlers (and no-JS visitors) can reach every recipe.
+  const nextParams = new URLSearchParams();
+  for (const [k, v] of Object.entries(filters)) if (v && !(k === 'sort' && v === 'newest')) nextParams.set(k, v);
+  nextParams.set('page', page + 1);
+  const nextHref = '/recipes?' + nextParams;
+  const filtered = !!(filters.q || filters.category || filters.tag);
+  const canonicalPath = !filtered && page > 1 ? `/recipes?page=${page}` : '/recipes';
+  res.render('recipes', { title: 'Recipes', filters, total, recipes, favIds, hasMore, page, nextHref, canonicalPath, tags: await allTags() });
 });
 
 // ---------- share / edit a recipe (works like the Bananas form) ----------
@@ -740,7 +748,7 @@ app.use((err, req, res, next) => {
   console.error(err);
   if (res.headersSent) return next(err);
   try {
-    res.status(500).render('error', { title: 'Something went wrong', message: 'Our apple cart tipped over. Please try again.' });
+    res.status(500).render('error', { noCanonical: true, title: 'Something went wrong', message: 'Our apple cart tipped over. Please try again.' });
   } catch (e) { res.status(500).send('Something went wrong.'); }
 });
 

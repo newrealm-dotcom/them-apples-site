@@ -140,19 +140,24 @@
 
   // recipes: load more
   const more = $('#load-more');
-  more?.addEventListener('click', async () => {
+  more?.addEventListener('click', async (e) => {
     const grid = $('#recipe-grid');
-    const marker = $('.more-marker', grid);
-    if (!marker) return;
+    const marker = grid && $('.more-marker', grid);
+    if (!marker) return; // no grid: let the link work normally
+    e.preventDefault();
+    if (more.getAttribute('aria-disabled') === 'true') return;
     const params = new URLSearchParams(location.search);
     params.set('page', marker.dataset.next);
     params.set('partial', '1');
-    more.disabled = true; more.textContent = 'Picking…';
+    more.setAttribute('aria-disabled', 'true'); more.textContent = 'Picking…';
     const html = await (await fetch('/recipes?' + params)).text();
     marker.parentNode.removeChild(marker);
     grid.insertAdjacentHTML('beforeend', html);
-    more.disabled = false; more.textContent = 'View More Recipes';
-    if (!$('.more-marker', grid)) more.hidden = true;
+    more.removeAttribute('aria-disabled'); more.textContent = 'View More Recipes';
+    const next = $('.more-marker', grid);
+    if (!next) { more.hidden = true; return; }
+    const link = new URLSearchParams(location.search); link.delete('partial'); link.set('page', next.dataset.next);
+    more.href = '/recipes?' + link;
   });
 
   // recipe page: scaler + checkboxes

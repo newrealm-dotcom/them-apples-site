@@ -44,7 +44,7 @@
     <%- include('partials/card-list', { recipes: recipes, hasMore: hasMore, page: page }) %>
   </div>
   <% if (!recipes.length) { %><p class="empty">No apples in that basket. Try a different search.</p><% } %>
-  <% if (hasMore) { %><p class="home-more-wrap"><button type="button" class="home-more home-more-btn" id="load-more">View More Recipes</button></p><% } %>
+  <% if (hasMore) { %><p class="home-more-wrap"><a class="home-more home-more-btn" id="load-more" href="<%= nextHref %>">View More Recipes</a></p><% } %>
 </div>
 </section>
 </div>
