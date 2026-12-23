@@ -1,6 +1,8 @@
 // Recipe form: shared by "Share a recipe", owner edits and the admin editor.
 // The browser builds the lists (photos, equipment, ingredients, steps) and posts them as JSON fields.
 
+const { DEFAULT_CUISINE, normalizeCuisine, cuisineIssue } = require('./cuisines');
+
 const UNITS = ['cup', 'cups', 'tbsp', 'tsp', 'tablespoon', 'tablespoons', 'teaspoon', 'teaspoons', 'oz', 'ounce', 'ounces', 'lb', 'lbs', 'pound', 'pounds', 'g', 'kg', 'ml', 'l', 'pinch', 'clove', 'cloves', 'stick', 'sticks', 'large', 'medium', 'small', 'can', 'cans', 'quart', 'quarts', 'pint', 'pints'];
 const LIMITS = { gallery: 12, categories: 12, tags: 15, rows: 80, groups: 8 };
 const PHOTO_RE = /^(https:\/\/[a-z0-9-]+\.(?:public\.)?blob\.vercel-storage\.com\/recipes\/[a-f0-9]{24}\.(?:jpg|png|webp)|\/(?:photos|uploads)\/[a-f0-9]{24}\.(?:jpg|png|webp))$/i;
@@ -36,7 +38,7 @@ const asList = v => (Array.isArray(v) ? v : v ? [v] : []);
 function toFormState(r, fmtQty) {
   if (!r) {
     return {
-      title: '', description: '', categories: [], serves: 4, prep_min: '', cook_min: '', difficulty: '', best_apple: '', notes: '', tags: [],
+      title: '', description: '', categories: [], cuisine: DEFAULT_CUISINE, serves: 4, prep_min: '', cook_min: '', difficulty: '', best_apple: '', notes: '', tags: [],
       gallery: [], equipment: [{ text: '', url: '' }], ingredientGroups: [{ title: '', items: [{ text: '', url: '' }] }],
       stepGroups: [{ title: '', steps: [{ text: '', image: '' }] }], adapted_from: '', adapted_url: '',
     };
@@ -46,6 +48,7 @@ function toFormState(r, fmtQty) {
   return {
     title: r.title, description: r.description,
     categories: [r.category, ...(r.extraList || [])].filter(Boolean),
+    cuisine: r.cuisine || DEFAULT_CUISINE,
     serves: r.serves, prep_min: r.prep_min || '', cook_min: r.cook_min || '', difficulty: r.difficulty || '',
     best_apple: r.best_apple, notes: r.notes, tags: r.tagList || [],
     gallery: gallery.map(g => ({ url: g.url, caption: g.caption || '' })),
@@ -62,7 +65,8 @@ function toFormState(r, fmtQty) {
 
 // Reads a posted form. Drafts may be incomplete. Returns { values, errors, state }.
 // `categoryNames` is the live slug->name map; `keepUrls` are photo URLs already on the recipe.
-function readRecipeForm(b, { intent, categoryNames, keepUrls = [] }) {
+// Only editors choose a cuisine; for everyone else the recipe keeps `cuisine`.
+function readRecipeForm(b, { intent, categoryNames, keepUrls = [], isEditor = false, cuisine: current = DEFAULT_CUISINE }) {
   const errors = {};
   const photoOk = u => PHOTO_RE.test(u) || keepUrls.includes(u);
 
@@ -95,6 +99,9 @@ function readRecipeForm(b, { intent, categoryNames, keepUrls = [] }) {
   const adapted_url = str(b.adapted_url, 500);
   if (!linkOk(adapted_url)) errors.adapted_url = 'Links need to start with http:// or https://';
 
+  const cuisine = isEditor && b.cuisine != null ? normalizeCuisine(b.cuisine) : current;
+  if (isEditor && cuisineIssue(cuisine)) errors.cuisine = cuisineIssue(cuisine);
+
   if (title.length < 2) errors.title = 'Give your recipe a name';
   if (!categories.length) errors.categories = 'Pick at least one category';
   if (intent !== 'draft') {
@@ -107,6 +114,7 @@ function readRecipeForm(b, { intent, categoryNames, keepUrls = [] }) {
     description: str(b.description, 300),
     category: categories[0] || Object.keys(categoryNames)[0],
     extra_categories: categories.slice(1).join(','),
+    cuisine,
     tags: tags.join(', '),
     best_apple: str(b.best_apple, 80),
     difficulty: Math.min(3, Math.max(1, parseInt(b.difficulty, 10) || 1)),
@@ -125,7 +133,7 @@ function readRecipeForm(b, { intent, categoryNames, keepUrls = [] }) {
 
   // Echo back what was typed so nothing is lost when validation fails.
   const state = {
-    title: str(b.title, 100), description: values.description, categories, serves: b.serves, prep_min: b.prep_min, cook_min: b.cook_min,
+    title: str(b.title, 100), description: values.description, categories, cuisine, serves: b.serves, prep_min: b.prep_min, cook_min: b.cook_min,
     difficulty: b.difficulty, best_apple: values.best_apple, notes: values.notes, tags,
     gallery: json(b.gallery_json).slice(0, LIMITS.gallery), equipment: json(b.equipment_json),
     ingredientGroups: json(b.ingredients_json), stepGroups: json(b.steps_json),

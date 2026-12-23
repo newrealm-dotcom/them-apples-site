@@ -50,6 +50,23 @@
         </div>
         <% if (err('categories')) { %><p class="f-err"><%= err('categories') %></p><% } %>
       </fieldset>
+      <% if (isEditor) { %>
+      <div class="f" id="rf-cuisine">
+        <label for="rf-cuisine-in">Cuisine</label>
+        <p class="hint">For Google recipe results. Visitors do not see this.</p>
+        <select id="rf-cuisine-in" class="field" name="cuisine">
+          <% var cuisineNow = s.cuisine || 'American'; (cuisineChoices.indexOf(cuisineNow) < 0 ? [cuisineNow].concat(cuisineChoices) : cuisineChoices).forEach(function (c) { %>
+            <option value="<%= c %>" <%= c === cuisineNow ? 'selected' : '' %>><%= c %></option>
+          <% }) %>
+        </select>
+        <div class="tag-add">
+          <label class="sr" for="rf-cuisine-new">Add a cuisine</label>
+          <input id="rf-cuisine-new" class="field" maxlength="40" placeholder="Add a cuisine…">
+          <button type="button" class="btn btn-ghost btn-small" id="rf-cuisine-add" disabled>Add</button>
+        </div>
+        <p class="f-err" id="rf-cuisine-err" role="alert" <%= err('cuisine') ? '' : 'hidden' %>><%= err('cuisine') || '' %></p>
+      </div>
+      <% } %>
       <div class="f">
         <label for="rf-desc">Short description <small><span data-count-for="rf-desc">0</span>/300</small></label>
         <textarea id="rf-desc" class="field" name="description" rows="2" maxlength="300" placeholder="One or two sentences that make people hungry."><%= s.description || '' %></textarea>

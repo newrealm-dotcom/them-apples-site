@@ -1,4 +1,5 @@
 <%- include('partials/head') %>
+<% if (jsonLd) { %><script type="application/ld+json"><%- jsonLd %></script><% } %>
 <% var canEdit = user && (user.isStaff || (recipe.author_id === user.id && recipe.status !== 'published')); %>
 <% var extraPhotos = (recipe.gallery || []).slice(1); %>
 <% var hasLink = recipe.ingredientGroups.some(function (g) { return g.items.some(function (it) { return it.url; }); }); %>

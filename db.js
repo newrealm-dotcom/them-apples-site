@@ -128,6 +128,12 @@ ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ;
 ALTER TABLE recipes ADD COLUMN IF NOT EXISTS gallery TEXT NOT NULL DEFAULT '[]';
 ALTER TABLE recipes ADD COLUMN IF NOT EXISTS equipment TEXT NOT NULL DEFAULT '[]';
 ALTER TABLE recipes ADD COLUMN IF NOT EXISTS adapted_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE recipes ADD COLUMN IF NOT EXISTS cuisine TEXT NOT NULL DEFAULT 'American';
+CREATE TABLE IF NOT EXISTS cuisines (
+  name TEXT PRIMARY KEY,
+  sort INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX IF NOT EXISTS cuisines_name_ci ON cuisines (lower(name));
 CREATE TABLE IF NOT EXISTS post_comments (
   id SERIAL PRIMARY KEY,
   post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
@@ -225,6 +231,12 @@ function ready() {
           await getDriver().query('INSERT INTO blog_categories (slug, name, sort) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [c.slug, c.name, i]);
         }
       }
+      const cuisines = await getDriver().query('SELECT COUNT(*)::int AS n FROM cuisines');
+      if (cuisines.rows[0].n === 0) {
+        for (const [i, name] of DEFAULT_CUISINES.entries()) {
+          await getDriver().query('INSERT INTO cuisines (name, sort) VALUES ($1, $2) ON CONFLICT DO NOTHING', [name, i]);
+        }
+      }
       if (rows[0].n === 0) await require('./seed').seed();
       await ensureAdmin();
       await loadCategories(true);
@@ -252,6 +264,7 @@ const DEFAULT_CATEGORIES = [
   { slug: 'no-bake', name: 'No bake' },
   { slug: 'preserving', name: 'Preserving & canning' },
 ];
+const DEFAULT_CUISINES = ['American', 'Southern', 'Caribbean', 'Mexican', 'Filipino', 'Indian', 'Thai', 'Vietnamese', 'Malaysian', 'Latin', 'German'];
 const DEFAULT_BLOG_CATEGORIES = [
   { slug: 'varieties', name: 'Variety guides' },
   { slug: 'kitchen-tests', name: 'Kitchen tests' },

@@ -172,9 +172,9 @@ module.exports = function mountAdmin(app, h) {
     if (!r) return;
     const slug = await uniqueSlug(r.slug.replace(/-copy(-\d+)?$/, '') + '-copy');
     await run(`INSERT INTO recipes (slug, title, description, category, extra_categories, tags, best_apple, difficulty, serves, prep_min, cook_min,
-      ingredients, steps, equipment, gallery, notes, adapted_from, adapted_url, image, premium, status, author_id)
+      ingredients, steps, equipment, gallery, notes, adapted_from, adapted_url, cuisine, image, premium, status, author_id)
       SELECT ?, title || ' (copy)', description, category, extra_categories, tags, best_apple, difficulty, serves, prep_min, cook_min,
-      ingredients, steps, equipment, gallery, notes, adapted_from, adapted_url, image, premium, 'draft', author_id FROM recipes WHERE id = ?`, slug, id);
+      ingredients, steps, equipment, gallery, notes, adapted_from, adapted_url, cuisine, image, premium, 'draft', author_id FROM recipes WHERE id = ?`, slug, id);
   }
 
   // The recipe editor is the same form members use (with editor settings for staff).

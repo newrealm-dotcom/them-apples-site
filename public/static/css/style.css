@@ -502,6 +502,9 @@ html.header-scrolled .rf-toc { top: 92px; }
 .tagbox .tag-custom { border-style: dashed; }
 .tag-add { display: flex; gap: .5rem; margin-top: .7rem; align-items: center; }
 .tag-add .field { max-width: 18rem; }
+#rf-cuisine .hint { margin-bottom: .2rem; }
+#rf-cuisine .tag-add { margin-top: .3rem; }
+#rf-cuisine .tag-add .field { max-width: none; flex: 1; min-width: 0; }
 .tag-accordion { border: 2px solid var(--text); border-radius: 16px; background: var(--bg); }
 .tag-accordion-summary { display: flex; justify-content: space-between; align-items: center; padding: .7rem 1rem; cursor: pointer; font-weight: 800; list-style: none; }
 .tag-accordion-summary::-webkit-details-marker { display: none; }

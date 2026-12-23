@@ -206,38 +206,42 @@ app.get('/recipes', async (req, res) => {
 
 // ---------- share / edit a recipe (works like the Bananas form) ----------
 const { toFormState, readRecipeForm } = require('./recipe-form');
+const { normalizeCuisine, cuisineIssue, listCuisines, ensureCuisine } = require('./cuisines');
+const { recipeJsonLd } = require('./recipe-jsonld');
 const canEditRecipe = (user, r) => !!user && (user.isStaff || (r.author_id === user.id && r.status !== 'published'));
 function renderRecipeForm(res, { recipe = null, state, errors = {}, status = 200 }) {
   const staff = !!(res.locals.user && res.locals.user.isStaff);
   res.status(status).render('recipe-new', {
     title: recipe ? `Edit: ${recipe.title}` : 'Share a recipe',
     edit: recipe, isEditor: staff, state, errors,
-    tagChoices: res.locals.tagChoices || [],
+    tagChoices: res.locals.tagChoices || [], cuisineChoices: res.locals.cuisineChoices || [],
     formAction: recipe ? `/recipes/${recipe.slug}/edit` : '/recipes/new',
   });
 }
-async function tagChoices(res) {
+async function formChoices(res) {
+  if (res.locals.user && res.locals.user.isStaff) res.locals.cuisineChoices = await listCuisines();
   res.locals.tagChoices = (await allTags()).map(t => (typeof t === 'string' ? t : t.tag || t.name)).filter(Boolean).slice(0, 40);
 }
 
 app.get('/recipes/new', requireUser, async (req, res) => {
-  await tagChoices(res);
+  await formChoices(res);
   renderRecipeForm(res, { state: toFormState(null, fmtQty) });
 });
 
 app.post('/recipes/new', requireUser, async (req, res) => {
   if (!csrfOk(req)) return res.status(403).render('error', { title: 'Expired form', message: 'That form expired. Go back, refresh, and try again.' });
   const intent = ['draft', 'submit', 'publish'].includes(req.body.intent) ? req.body.intent : 'submit';
-  const { values, errors, state } = readRecipeForm(req.body, { intent, categoryNames: CATEGORY_NAME });
-  if (Object.keys(errors).length) { await tagChoices(res); return renderRecipeForm(res, { state, errors, status: 400 }); }
+  const { values, errors, state } = readRecipeForm(req.body, { intent, categoryNames: CATEGORY_NAME, isEditor: req.user.isStaff });
+  if (Object.keys(errors).length) { await formChoices(res); return renderRecipeForm(res, { state, errors, status: 400 }); }
+  if (req.user.isStaff) values.cuisine = await ensureCuisine(values.cuisine);
   const status = intent === 'draft' ? 'draft' : req.user.isStaff ? 'published' : 'pending';
   const slug = await uniqueSlug(slugify(values.title));
   await run(`INSERT INTO recipes (slug, title, description, category, extra_categories, tags, best_apple, difficulty, serves, prep_min, cook_min,
-    ingredients, steps, equipment, gallery, image, notes, adapted_from, adapted_url, status, author_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ingredients, steps, equipment, gallery, image, notes, adapted_from, adapted_url, cuisine, status, author_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     slug, values.title, values.description, values.category, values.extra_categories, values.tags, values.best_apple, values.difficulty,
     values.serves, values.prep_min, values.cook_min, values.ingredients, values.steps, values.equipment, values.gallery, values.image,
-    values.notes, values.adapted_from, values.adapted_url, status, req.user.id);
+    values.notes, values.adapted_from, values.adapted_url, values.cuisine, status, req.user.id);
   flash(req, 'ok', status === 'published' ? 'Recipe published!' : status === 'draft'
     ? 'Draft saved. Only you can see it until you send it in.'
     : 'Thanks! Your recipe is in the review basket. We’ll publish it once it’s checked.');
@@ -248,7 +252,7 @@ app.get('/recipes/:slug/edit', requireUser, async (req, res) => {
   const r = await get('SELECT * FROM recipes WHERE slug = ?', req.params.slug);
   if (!r) return notFound(res);
   if (!canEditRecipe(req.user, r)) return res.redirect(`/recipes/${r.slug}`);
-  await tagChoices(res);
+  await formChoices(res);
   renderRecipeForm(res, { recipe: r, state: { ...toFormState(hydrateRecipe(r), fmtQty), slug: r.slug, premium: r.premium } });
 });
 
@@ -260,12 +264,13 @@ app.post('/recipes/:slug/edit', requireUser, async (req, res) => {
   const old = hydrateRecipe(r);
   const keepUrls = [r.image, ...old.gallery.map(g => g.url), ...old.stepGroups.flatMap(g => g.steps.map(s => s.image))].filter(Boolean);
   const intent = ['draft', 'submit', 'publish'].includes(req.body.intent) ? req.body.intent : 'submit';
-  const { values, errors, state } = readRecipeForm(req.body, { intent, categoryNames: CATEGORY_NAME, keepUrls });
+  const { values, errors, state } = readRecipeForm(req.body, { intent, categoryNames: CATEGORY_NAME, keepUrls, isEditor: req.user.isStaff, cuisine: r.cuisine });
   if (Object.keys(errors).length) {
-    await tagChoices(res);
+    await formChoices(res);
     return renderRecipeForm(res, { recipe: r, state: { ...state, slug: req.body.slug, premium: req.body.premium ? 1 : 0 }, errors, status: 400 });
   }
   const staff = req.user.isStaff;
+  if (staff) values.cuisine = await ensureCuisine(values.cuisine);
   const status = intent === 'draft' ? 'draft' : staff ? 'published' : 'pending';
   let slug = r.slug, premium = r.premium;
   if (staff) {
@@ -275,12 +280,22 @@ app.post('/recipes/:slug/edit', requireUser, async (req, res) => {
   }
   await run(`UPDATE recipes SET slug = ?, title = ?, description = ?, category = ?, extra_categories = ?, tags = ?, best_apple = ?, difficulty = ?,
     serves = ?, prep_min = ?, cook_min = ?, ingredients = ?, steps = ?, equipment = ?, gallery = ?, image = ?, notes = ?, adapted_from = ?,
-    adapted_url = ?, premium = ?, status = ?, updated_at = now() WHERE id = ?`,
+    adapted_url = ?, cuisine = ?, premium = ?, status = ?, updated_at = now() WHERE id = ?`,
     slug, values.title, values.description, values.category, values.extra_categories, values.tags, values.best_apple, values.difficulty,
     values.serves, values.prep_min, values.cook_min, values.ingredients, values.steps, values.equipment, values.gallery, values.image,
-    values.notes, values.adapted_from, values.adapted_url, premium, status, r.id);
+    values.notes, values.adapted_from, values.adapted_url, values.cuisine, premium, status, r.id);
   flash(req, 'ok', status === 'published' ? 'Recipe saved and live.' : status === 'draft' ? 'Draft saved.' : 'Sent for review. Thanks!');
   res.redirect(`/recipes/${slug}?saved=${status}`);
+});
+
+// Editors can add a cuisine to the list from the recipe form.
+app.post('/api/cuisines', async (req, res) => {
+  if (!req.user || !req.user.isStaff) return res.status(403).json({ error: 'Only editors can add a cuisine.' });
+  const raw = String((req.body && req.body.name) || '').trim();
+  const name = normalizeCuisine(raw);
+  const issue = raw ? cuisineIssue(name) : 'Type a cuisine first';
+  if (issue) return res.status(400).json({ error: issue });
+  res.json({ name: await ensureCuisine(name) });
 });
 
 // One photo per request (Vercel caps request bodies at 4.5 MB). The form uploads as soon as a file is picked.
@@ -313,7 +328,9 @@ app.get('/recipes/:slug', async (req, res) => {
   const summary = await get('SELECT AVG(stars)::float8 AS avg, COUNT(*)::int AS n FROM ratings WHERE recipe_id = ?', recipe.id);
   const mine = req.user ? ratings.find(r => r.user_id === req.user.id) : null;
   const isFav = req.user ? !!(await get('SELECT 1 FROM favorites WHERE user_id = ? AND recipe_id = ?', req.user.id, recipe.id)) : false;
-  res.render('recipe', { title: recipe.title, description: recipe.description, recipe, locked, ratings, summary, mine, isFav });
+  const jsonLd = recipe.status === 'published'
+    ? recipeJsonLd(recipe, { siteUrl: SITE_URL, summary, locked, categoryNames: CATEGORY_NAME, fmtQty }) : '';
+  res.render('recipe', { jsonLd, title: recipe.title, description: recipe.description, recipe, locked, ratings, summary, mine, isFav });
 });
 
 // ---------- blog archive (works like the Totally Gone Bananas archive) ----------

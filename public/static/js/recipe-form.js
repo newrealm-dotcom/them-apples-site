@@ -387,6 +387,38 @@
   $('#rf-tag-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } });
   form.addEventListener('change', e => { if (e.target.name === 'tags') tagCount(); });
 
+  /* ---------------- cuisine (editors only) */
+  const cuisine = $('#rf-cuisine-in');
+  function pickCuisine(name) {
+    let opt = [...cuisine.options].find(o => o.value.toLowerCase() === name.toLowerCase());
+    if (!opt) cuisine.add(opt = new Option(name, name));
+    cuisine.value = opt.value;
+  }
+  if (cuisine) {
+    const input = $('#rf-cuisine-new'), btn = $('#rf-cuisine-add'), msg = $('#rf-cuisine-err');
+    let busy = false;
+    const show = text => {
+      msg.textContent = text; msg.hidden = !text;
+      if (text) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+    };
+    const ready = () => { btn.disabled = busy || !input.value.trim(); };
+    const add = () => {
+      if (busy || !input.value.trim()) return;
+      busy = true; ready();
+      fetch('/api/cuisines', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf }, body: JSON.stringify({ name: input.value }), credentials: 'same-origin' })
+        .then(r => r.json())
+        .then(j => {
+          if (!j.name) return show(j.error || 'Couldn’t add that cuisine.');
+          pickCuisine(j.name); input.value = ''; show(''); save();
+        })
+        .catch(() => show('Couldn’t add that cuisine. Refresh the page and try again.'))
+        .then(() => { busy = false; ready(); });
+    };
+    btn.addEventListener('click', add);
+    input.addEventListener('input', ready);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  }
+
   $$('[data-count-for]').forEach(c => {
     const t = document.getElementById(c.dataset.countFor);
     const upd = () => { c.textContent = t.value.length; };
@@ -398,6 +430,7 @@
   function snapshot() {
     const v = {};
     STATIC.forEach(k => { if (form.elements[k]) v[k] = form.elements[k].value; });
+    if (cuisine) v.cuisine = cuisine.value;
     v.categories = $$('input[name=categories]:checked', form).map(x => x.value);
     v.tags = $$('input[name=tags]:checked', form).map(x => x.value);
     v.gallery = st.gallery.filter(u => u.status === 'done' && u.url).map(u => ({ url: u.url, caption: u.caption }));
@@ -420,6 +453,7 @@
 
   function restoreStatic(v) {
     STATIC.forEach(k => { if (form.elements[k] && v[k] != null) form.elements[k].value = v[k]; });
+    if (cuisine && v.cuisine) pickCuisine(v.cuisine);
     $$('input[name=categories]', form).forEach(x => { x.checked = (v.categories || []).includes(x.value); });
     (v.tags || []).forEach(t => {
       if (!$$('input[name=tags]', form).some(x => x.value === t)) $('#rf-tagbox').insertAdjacentHTML('beforeend', `<label class="tag-custom"><input type="checkbox" name="tags" value="${esc(t)}"> ${esc(t)}</label>`);
