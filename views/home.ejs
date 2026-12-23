@@ -64,7 +64,6 @@
         <p class="home-rotd-kicker">Recipe of the day</p>
         <h2 id="rotd-h"><%= rotd.title %></h2>
         <% if (rotd.description) { %><p><%= rotd.description %></p><% } %>
-        <p class="home-rotd-meta">⏱ <%= fmtTime(rotd.totalMin) %> · <%= rotd.difficultyName %> · Serves <%= rotd.serves %><% if (rotd.best_apple) { %> · Best with <%= rotd.best_apple %><% } %></p>
         <a class="btn home-rotd-btn" href="/recipes/<%= rotd.slug %>">See the recipe</a>
       </div>
     </article>

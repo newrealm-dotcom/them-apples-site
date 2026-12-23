@@ -1290,7 +1290,6 @@ article.blog-post { padding-top: 25px; }
 .home-rotd-kicker { font-weight: 900; margin: 0 0 .2rem; text-transform: uppercase; letter-spacing: .04em; font-size: .95rem; }
 .home-rotd h2 { margin: 0; }
 .home-rotd p { font-weight: 700; margin: .4rem 0 0; max-width: 50ch; }
-.home-rotd .home-rotd-meta { font-weight: 600; color: var(--muted); font-size: .92rem; }
 .home-rotd-btn { margin-top: 1rem; text-transform: uppercase; background: var(--gold); color: var(--brown) !important; border: 3px solid var(--brown); box-shadow: 4px 4px 0 var(--brown); }
 .home-rotd-btn:hover { background: var(--orange); box-shadow: 5px 5px 0 var(--brown); transform: translate(-1px, -1px); }
 
