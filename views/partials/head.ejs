@@ -9,6 +9,9 @@
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
+  // Clarity records sessions, so it never runs through Tag Manager (blocked here) and always waits for a yes, in every country.
+  // The block covers every custom-template tag in the container; a new one added in Tag Manager won't run until this is changed.
+  dataLayer.push({ 'gtm.blocklist': ['sandboxedScripts'] });
   // US visitors: analytics runs unless they opt out (Cookie settings, or a Global Privacy Control browser signal).
   // Everyone else: nothing tracks until they accept (banner: /static/js/consent.js).
   window.askConsent = <%= typeof askConsent === 'undefined' || askConsent ? 'true' : 'false' %>;
@@ -22,18 +25,31 @@
     s.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-KJ6DCZSL';
     document.head.appendChild(s);
   }
+  function loadClarity() {
+    if (window.clarity) return;
+    window.clarity = function () { (window.clarity.q = window.clarity.q || []).push(arguments); };
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.clarity.ms/tag/zv1vxy6euu';
+    document.head.appendChild(s);
+  }
   (function () {
-    var ok = window.trackByDefault;
+    var ok = window.trackByDefault, rec = false;
     // a saved choice always wins; if it can't be read, don't track
-    try { var saved = localStorage.getItem('stcm.consent.analytics'); if (saved !== null) ok = saved === 'true'; } catch (e) { ok = false; }
+    try {
+      var saved = localStorage.getItem('stcm.consent.analytics'), savedRec = localStorage.getItem('stcm.consent.recordings');
+      if (saved !== null) ok = saved === 'true';
+      rec = (savedRec !== null ? savedRec : saved) === 'true'; // an "accept" from before recordings had their own switch covered both
+    } catch (e) { ok = false; }
+    window.recordingsAllowed = rec;
     gtag('consent', 'default', { analytics_storage: ok ? 'granted' : 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
     if (ok) loadGtm();
+    if (rec) loadClarity();
   })();
 </script>
 <% var queuedGa = typeof gaEvents === 'function' ? gaEvents() : []; if (queuedGa.length) { %>
 <script>(window.dataLayer = window.dataLayer || []).push.apply(window.dataLayer, <%- JSON.stringify(queuedGa).replace(/</g, '\\u003c') %>);</script>
 <% } %>
-<%# Microsoft Clarity (project zv1vxy6euu) loads through GTM-KJ6DCZSL, so it is not added here. %>
 <% } %>
 <title><%= title ? title + ' · How You Like Them Apples' : 'How You Like Them Apples · Apple recipes with attitude' %></title>
 <meta name="description" content="<%= typeof description !== 'undefined' && description ? description : 'Tested apple recipes for every season, orchard stories, growing guides and a community of apple lovers.' %>">

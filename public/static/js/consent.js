@@ -1,13 +1,14 @@
 // Cookie consent banner (Silktide Consent Manager, same one as Totally Gone Bananas).
-// Tag Manager (which loads GA4 and Clarity) follows the rules in head.ejs: US visitors can opt out, everyone else is asked first.
+// Google Analytics (through Tag Manager) follows the rules in head.ejs: US visitors can opt out, everyone else is asked first.
+// Clarity session recordings wait for a yes everywhere.
 // In the US there is no pop-up; the cookie icon and the footer's "Cookie settings" open the choices.
 (function () {
-  const TRACKING = /^(_ga|_gid|_gat|_gcl|_clck|_clsk)/;
-  // remove analytics cookies on this host and its parent domains
-  const clearTracking = () => {
+  const ANALYTICS = /^(_ga|_gid|_gat|_gcl)/, RECORDINGS = /^(_clck|_clsk)/;
+  // remove these cookies on this host and its parent domains
+  const clearCookies = names => {
     const parts = location.hostname.split('.');
     const domains = [''].concat(parts.map((_, i) => '; domain=.' + parts.slice(i).join('.')).slice(0, -1));
-    document.cookie.split(';').map(c => c.split('=')[0].trim()).filter(n => TRACKING.test(n))
+    document.cookie.split(';').map(c => c.split('=')[0].trim()).filter(n => names.test(n))
       .forEach(n => domains.forEach(d => { document.cookie = n + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + d; }));
   };
 
@@ -26,14 +27,26 @@
       {
         id: 'analytics',
         label: 'Analytics',
-        description: '<p>These cookies help us improve the site by tracking which pages are most popular and how visitors move around the site.</p>',
+        description: '<p>Google Analytics cookies show us which pages are most popular and how visitors move around the site.</p>',
         required: false,
         defaultValue: window.trackByDefault, // where we have to ask, the box must not be pre-ticked
         gtag: 'analytics_storage',
         onAccept: () => window.loadGtm(),
         onReject: () => {
-          clearTracking();
+          clearCookies(ANALYTICS);
           if (window.gtmLoaded) setTimeout(() => location.reload(), 100); // stop scripts already running
+        }
+      },
+      {
+        id: 'recordings',
+        label: 'Session recordings',
+        description: '<p>Microsoft Clarity records clicks, scrolling and mouse movements so we can see where pages are confusing. It stays off unless you turn it on.</p>',
+        required: false,
+        defaultValue: window.recordingsAllowed, // only true for visitors who already said yes
+        onAccept: () => window.loadClarity(),
+        onReject: () => {
+          clearCookies(RECORDINGS);
+          if (window.clarity) setTimeout(() => location.reload(), 100);
         }
       }
     ],
