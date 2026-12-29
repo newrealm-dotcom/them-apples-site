@@ -95,6 +95,8 @@ function menu({ label, trigger, cls, entries, align = 'end' }) {
     + `<div id="${id}" popover role="menu"${attrs({ 'aria-label': label })} class="adm-menu" data-align="${align}">${items}</div>`;
 }
 
+// small version of an uploaded photo; other addresses are used as they are
+const thumb = url => String(url || '').replace(/^\/photos\/([a-f0-9]{24}\.(?:jpg|png|webp))$/, '/photos/thumb/$1');
 const num = n => Number(n || 0).toLocaleString('en-US');
 const plural = (n, one, many = one + 's') => `${num(n)} ${n === 1 ? one : many}`;
 const ET = 'America/New_York';
@@ -119,4 +121,4 @@ function th(key, label, { list, sort, hide } = {}) {
 }
 const check = (label, a) => `<label class="adm-check"><input type="checkbox"${attrs(a)}><span>${esc(label)}</span></label>`;
 
-module.exports = { esc, icon, NAV, isActive, currentPage, badge, status, role, button, menu, num, plural, date, empty, stat, th, check, attrs };
+module.exports = { esc, icon, NAV, isActive, currentPage, badge, status, role, button, menu, thumb, num, plural, date, empty, stat, th, check, attrs };

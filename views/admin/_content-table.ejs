@@ -24,7 +24,7 @@
         var img = recipe ? r.image : r.cover; %>
         <tr role="row">
           <td role="cell" class="is-check"><%- ui.check('Select ' + r.title, { name: 'ids', value: r.id, form: 'bulk', 'data-title': r.title, 'data-live': live, autocomplete: 'off' }) %></td>
-          <td role="cell" class="is-thumb"><% if (img) { %><img src="<%= img %>" alt="" width="48" height="36" loading="lazy"><% } else { %><span class="adm-no-photo" title="No photo"><%- ui.icon(recipe ? 'recipe' : 'pen', 16) %></span><% } %></td>
+          <td role="cell" class="is-thumb"><% if (img) { %><img src="<%= ui.thumb(img) %>" alt="" width="48" height="36" loading="lazy"><% } else { %><span class="adm-no-photo" title="No photo"><%- ui.icon(recipe ? 'recipe' : 'pen', 16) %></span><% } %></td>
           <td role="cell" class="is-title"><a href="<%= edit %>"><%= r.title %></a></td>
           <td role="cell" class="is-status"><%- ui.status(r.scheduled ? 'scheduled' : r.status) %></td>
           <% if (recipe) { %><td role="cell" class="is-plan"><%- r.premium ? ui.badge('brand', 'Members', 'lock') : ui.badge('plain', 'Free') %></td>

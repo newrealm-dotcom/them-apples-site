@@ -637,13 +637,23 @@ module.exports = function mountAdmin(app, h) {
     from.setUTCDate(from.getUTCDate() - (preset.days - 1));
     return { start: isoDay(from), end: today, preset: preset.id };
   }
+  // Google leaves out days with no visits; put them back as zeros so the chart is spaced by real days.
+  function everyDay(daily, { start, end }) {
+    const first = Date.parse(start), days = Math.round((Date.parse(end) - first) / 864e5) + 1;
+    if (!daily.length || !(days > 0 && days <= 1100)) return daily;
+    const byDate = new Map(daily.map(d => [d.date, d]));
+    return Array.from({ length: days }, (_, i) => {
+      const date = isoDay(new Date(first + i * 864e5)).replace(/-/g, '');
+      return byDate.get(date) || { date, pageViews: 0, activeUsers: 0 };
+    });
+  }
   app.get('/admin/analytics', async (req, res) => {
     const range = gaRange(req.query);
     const configured = ga.gaConfig() !== null;
     let dashboard = null;
     let error = null;
     if (configured) {
-      try { dashboard = await ga.fetchDashboard(range); } catch (e) { error = (e && e.message) || 'Could not load Google Analytics data'; }
+      try { dashboard = await ga.fetchDashboard(range); dashboard.daily = everyDay(dashboard.daily, range); } catch (e) { error = (e && e.message) || 'Could not load Google Analytics data'; }
     }
     view(res, 'analytics', { section: 'Analytics', reload: req.originalUrl, range, presets: GA_PRESETS, today: isoDay(new Date()), configured, dashboard, error });
   });

@@ -69,6 +69,21 @@ app.get('/photos/:name', async (req, res, next) => {
     require('stream').Readable.fromWeb(result.stream).pipe(res);
   } catch (e) { next(e); }
 });
+// Small versions for the admin lists: resized once, then kept by the CDN and the browser (a photo's name never changes).
+app.get('/photos/thumb/:name', async (req, res, next) => {
+  if (!HAS_BLOB || !/^[a-f0-9]{24}\.(jpg|png|webp)$/.test(req.params.name)) return next();
+  try {
+    const { get } = require('@vercel/blob');
+    const result = await get(`recipes/${req.params.name}`, { access: 'private' });
+    if (!result || result.statusCode !== 200) return next();
+    const full = Buffer.from(await new Response(result.stream).arrayBuffer());
+    const small = await require('sharp')(full).rotate().resize(144, 108, { fit: 'cover' }).webp({ quality: 75 }).toBuffer();
+    res.set('Content-Type', 'image/webp').set('Cache-Control', 'public, max-age=604800, s-maxage=31536000, immutable').send(small);
+  } catch (e) {
+    console.error('thumbnail failed', req.params.name, e.message);
+    res.redirect(302, `/photos/${req.params.name}`); // the full photo still works
+  }
+});
 // Removed pages: send old links home
 app.get(['/game', '/game.html', '/grow-zones'], (req, res) => res.redirect(301, '/'));
 
