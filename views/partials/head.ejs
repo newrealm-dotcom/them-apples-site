@@ -7,11 +7,12 @@
 <% if (!isAdminPage) { /* no tracking on admin pages, so staff visits don't skew GA4 or Clarity */ %>
 <script>
   window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
   // Clarity records sessions, so it never runs through Tag Manager (blocked here) and always waits for a yes, in every country.
   // The block covers every custom-template tag in the container; a new one added in Tag Manager won't run until this is changed.
+  // It has to be the first thing in the dataLayer: Tag Manager ignores a blocklist that comes after gtag('js').
   dataLayer.push({ 'gtm.blocklist': ['sandboxedScripts'] });
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
   // US visitors: analytics runs unless they opt out (Cookie settings, or a Global Privacy Control browser signal).
   // Everyone else: nothing tracks until they accept (banner: /static/js/consent.js).
   window.askConsent = <%= typeof askConsent === 'undefined' || askConsent ? 'true' : 'false' %>;
