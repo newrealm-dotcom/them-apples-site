@@ -107,6 +107,8 @@ app.use(async (req, res, next) => {
   res.locals.csrf = req.session.csrf;
   res.locals.path = req.path;
   res.locals.siteUrl = SITE_URL;
+  // Analytics cookies: US visitors can opt out; everyone else, or an unknown location, is asked first.
+  res.locals.askConsent = req.get('x-vercel-ip-country') !== 'US'; // Vercel sets this header itself, so visitors can't fake it
   res.locals.turnstileSiteKey = process.env.TURNSTILE_SITE_KEY || '';
   res.locals.hasAccount = /(?:^|;\s*)ha=1/.test(req.headers.cookie || '');
   res.locals.categories = CATEGORIES;

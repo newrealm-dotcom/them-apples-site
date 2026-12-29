@@ -1,5 +1,6 @@
 // Cookie consent banner (Silktide Consent Manager, same one as Totally Gone Bananas).
-// Tag Manager (which loads GA4 and Clarity) stays off until the visitor accepts analytics; loadGtm() lives in head.ejs.
+// Tag Manager (which loads GA4 and Clarity) follows the rules in head.ejs: US visitors can opt out, everyone else is asked first.
+// In the US there is no pop-up; the cookie icon and the footer's "Cookie settings" open the choices.
 (function () {
   const TRACKING = /^(_ga|_gid|_gat|_gcl|_clck|_clsk)/;
   // remove analytics cookies on this host and its parent domains
@@ -11,6 +12,7 @@
   };
 
   window.silktideConsentManager.init({
+    autoShow: window.askConsent,
     backdrop: { show: !/^\/(policy|terms)\/?$/.test(location.pathname) }, // keep the legal pages readable before choosing
     icon: { position: 'bottomLeft' },
     prompt: { position: 'bottomRight' },
@@ -26,7 +28,7 @@
         label: 'Analytics',
         description: '<p>These cookies help us improve the site by tracking which pages are most popular and how visitors move around the site.</p>',
         required: false,
-        defaultValue: false, // must be opt-in: no pre-ticked box
+        defaultValue: window.trackByDefault, // where we have to ask, the box must not be pre-ticked
         gtag: 'analytics_storage',
         onAccept: () => window.loadGtm(),
         onReject: () => {

@@ -9,7 +9,10 @@
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
-  // Nothing tracks until the visitor accepts analytics cookies (banner: /static/js/consent.js)
+  // US visitors: analytics runs unless they opt out (Cookie settings, or a Global Privacy Control browser signal).
+  // Everyone else: nothing tracks until they accept (banner: /static/js/consent.js).
+  window.askConsent = <%= typeof askConsent === 'undefined' || askConsent ? 'true' : 'false' %>;
+  window.trackByDefault = !askConsent && navigator.globalPrivacyControl !== true;
   function loadGtm() {
     if (window.gtmLoaded) return;
     window.gtmLoaded = true;
@@ -20,8 +23,9 @@
     document.head.appendChild(s);
   }
   (function () {
-    var ok = false;
-    try { ok = localStorage.getItem('stcm.consent.analytics') === 'true'; } catch (e) {}
+    var ok = window.trackByDefault;
+    // a saved choice always wins; if it can't be read, don't track
+    try { var saved = localStorage.getItem('stcm.consent.analytics'); if (saved !== null) ok = saved === 'true'; } catch (e) { ok = false; }
     gtag('consent', 'default', { analytics_storage: ok ? 'granted' : 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
     if (ok) loadGtm();
   })();
