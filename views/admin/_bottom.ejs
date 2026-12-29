@@ -1,3 +1,17 @@
+    </main>
+  </div>
+  <dialog class="adm-drawer" aria-label="Admin menu">
+    <div class="adm-drawer-body">
+      <div class="adm-drawer-head"><%- include('_brand') %><button type="button" class="adm-icon-btn" aria-label="Close menu" data-drawer-close><%- ui.icon('close') %></button></div>
+      <%- include('_nav') %>
+    </div>
+  </dialog>
+  <div class="adm-toasts">
+    <% if (flash) { var bad = flash.type === 'err'; %>
+      <div class="adm-toast<%= bad ? ' is-error' : '' %>" role="<%= bad ? 'alert' : 'status' %>"><%- ui.icon(bad ? 'alert' : 'check') %><p><%= flash.text %></p><button type="button" class="adm-icon-btn" aria-label="Dismiss message"><%- ui.icon('close', 16) %></button></div>
+    <% } %>
+  </div>
 </div>
 <script src="/static/js/admin.js" defer></script>
-<%- include('../partials/foot') %>
+</body>
+</html>

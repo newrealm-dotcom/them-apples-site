@@ -1,0 +1,4 @@
+<% if (!activity.length) { %><%- ui.empty('users', 'No activity yet') %><% } else { %>
+<ul class="adm-feed"><% activity.forEach(function (a) { %>
+  <li><p class="adm-feed-line"><b><%= a.username %></b> <% if (a.kind === 'joined') { %>joined<% } else { %><%= a.kind %> <a href="/recipes/<%= a.slug %>"><%= a.title %></a><% } %></p><span class="adm-muted"><%= ui.date(a.at) %></span></li>
+<% }) %></ul><% } %>

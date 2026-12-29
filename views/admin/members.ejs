@@ -1,20 +1,48 @@
 <%- include('_top') %>
-<div class="admin-sec-head"><div><h2>Members &amp; engagement</h2><p class="muted">Who joined, and who’s actually saving recipes or rating what they made.</p></div>
-  <div class="admin-row-actions"><a class="btn btn-ghost" href="/admin/newsletter">Newsletter list</a><% if (isAdminRole) { %><a class="btn btn-ghost" href="/admin/users">Roles</a><% } %></div></div>
-<ul class="admin-stats">
-  <li><b><%= s.membersTotal %></b><span>Members</span></li><li><b><%= s.joined7 %></b><span>Joined (7d)</span></li><li><b><%= s.joined28 %></b><span>Joined (28d)</span></li>
-  <li><b><%= s.active7 %></b><span>Active (7d)</span></li><li><b><%= s.active28 %></b><span>Active (28d)</span></li>
-  <li><b><%= s.saves7 %></b><span>Saves (7d)</span></li><li><b><%= s.made7 %></b><span>“Made it” (7d)</span></li>
-  <li><b><%= s.newsletterTotal %></b><span>Newsletter</span></li><li><b><%= s.newsletter7 %></b><span>Newsletter (7d)</span></li>
-</ul>
-<section class="admin-card"><h3>Active members breakdown</h3><p class="muted">Active means a member saved a recipe or rated one they made during the period.</p>
-  <ul class="admin-stats"><li><b><%= s.savers7 %></b><span>Savers (7d)</span></li><li><b><%= s.makers7 %></b><span>Makers (7d)</span></li><li><b><%= s.savers28 %></b><span>Savers (28d)</span></li><li><b><%= s.makers28 %></b><span>Makers (28d)</span></li></ul></section>
-<div class="admin-grid-2">
-  <section class="admin-card"><h3>Newest members</h3>
-    <% if (!recentMembers.length) { %><p class="muted">No members yet.</p><% } %>
-    <ul class="admin-rows"><% recentMembers.forEach(function(m){ %><li><b>@<%= m.username %></b> <span class="muted">joined <%= fmtDate(m.created_at) %></span></li><% }) %></ul></section>
-  <section class="admin-card"><h3>Recent member activity</h3>
-    <% if (!activity.length) { %><p class="muted">No saves or ratings yet.</p><% } %>
-    <ul class="admin-rows"><% activity.forEach(function(a){ %><li><b>@<%= a.username %></b> <span class="muted"><%= a.kind %></span> <a href="/recipes/<%= a.slug %>"><%= a.title %></a> <span class="muted">· <%= fmtDate(a.at) %></span></li><% }) %></ul></section>
+<header class="adm-page-head"><div><h1>Members</h1></div></header>
+<%- include('_filters') %>
+<div class="adm-list" data-results>
+  <%- include('_count', { blank: ['users', 'No members yet', 'People who join the site show up here.'] }) %>
+  <% if (list.rows.length) { var lost = 'This deletes the account, saved recipes and ratings. Recipes and blog comments they posted stay on the site, and so does any newsletter signup.'; %>
+  <form id="bulk" method="post" action="/admin/members/remove"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="<%= list.href %>"></form>
+  <div class="adm-table-wrap">
+    <table class="adm-table" role="table">
+      <caption class="sr">Members</caption>
+      <thead role="rowgroup"><tr role="row">
+        <% if (isAdminRole) { %><th role="columnheader" scope="col" class="is-check"><%- ui.check('Select all on this page', { 'data-select-all': true, autocomplete: 'off' }) %></th><% } %>
+        <%- ui.th('title', 'Username', { list: list, sort: 'name' }) + (isAdminRole ? ui.th('handle', 'Email') : '') + ui.th('role', 'Role') + ui.th('updated', 'Joined', { list: list, sort: 'joined' }) + (isAdminRole ? ui.th('actions', 'Actions', { hide: true }) : '') %>
+      </tr></thead>
+      <tbody role="rowgroup"><% list.rows.forEach(function (m) { var can = isAdminRole && m.role === 'member' && m.id !== user.id; %>
+        <tr role="row">
+          <% if (isAdminRole) { %><td role="cell" class="is-check"><% if (can) { %><%- ui.check('Select ' + m.username, { name: 'ids', value: m.id, form: 'bulk', 'data-title': m.username, autocomplete: 'off' }) %><% } %></td><% } %>
+          <td role="cell" class="is-title"><b><%= m.username %></b></td>
+          <% if (isAdminRole) { %><td role="cell" class="is-handle"><%= m.email %></td><% } %>
+          <td role="cell" class="is-role"><%- ui.role(m.role) %></td>
+          <td role="cell" class="is-updated"><%= ui.date(m.created_at) %></td>
+          <% if (isAdminRole) { %><td role="cell" class="is-actions"><% if (can) { %><%- ui.menu({ label: 'Actions for ' + m.username, cls: 'adm-icon-btn', trigger: ui.icon('dots'), entries: [
+            { label: 'Remove member', icon: 'trash', danger: true, form: 'bulk', name: 'one', value: 'remove|' + m.id, 'data-confirm': lost + ' This can’t be undone.', 'data-confirm-title': 'Remove ' + m.username + '?', 'data-confirm-label': 'Remove member' }] }) %><% } %></td><% } %>
+        </tr><% }) %>
+      </tbody>
+    </table>
+    <% if (isAdminRole) { %>
+    <p class="sr" role="status" data-bulk-status></p>
+    <div class="adm-bulk" role="group" aria-label="Actions for selected rows" hidden>
+      <span class="adm-bulk-count"></span>
+      <div class="adm-bulk-actions"><%- ui.button({ label: 'Remove', small: true, variant: 'danger', type: 'submit', form: 'bulk', name: 'action', value: 'remove', 'data-confirm-bulk': 'member', 'data-verb': 'Remove', 'data-lost': lost }) %></div>
+      <button type="button" class="adm-icon-btn" aria-label="Clear selection" title="Clear selection" data-clear-picked><%- ui.icon('close', 16) %></button>
+    </div><% } %>
+  </div>
+  <%- include('_pager') %><% } %>
+</div>
+<div class="adm-columns adm-section">
+  <section class="adm-panel" aria-label="Engagement">
+    <div class="adm-panel-head"><h2>Engagement</h2></div>
+    <table class="adm-table is-simple" role="table"><caption class="sr">Member engagement</caption>
+      <thead role="rowgroup"><tr role="row"><%- ui.th('title', 'Everyone on the site') + ui.th('number', '7 days') + ui.th('number2', '28 days') %></tr></thead>
+      <tbody role="rowgroup"><% engagement.forEach(function (r) { %><tr role="row"><td role="cell" class="is-title"><%= r[0] %></td><td role="cell" class="is-number" data-label="7 days"><%= ui.num(r[1]) %></td><td role="cell" class="is-number2" data-label="28 days"><%= ui.num(r[2]) %></td></tr><% }) %></tbody>
+    </table>
+    <p class="adm-panel-note">Active members saved or rated a recipe. For anonymous visits, see <a href="/admin/analytics">Analytics</a>.</p>
+  </section>
+  <section class="adm-panel" aria-label="Recent activity"><div class="adm-panel-head"><h2>Recent activity</h2></div><%- include('_activity') %></section>
 </div>
 <%- include('_bottom') %>

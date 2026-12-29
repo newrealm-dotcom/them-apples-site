@@ -1,37 +1,42 @@
-<%- include('../partials/head') %>
-<div class="wrap admin">
-  <div class="admin-head">
-    <div>
-      <h1>Admin</h1>
-      <p class="lead">Upload and manage recipes, blog posts, categories, tags and members.</p>
-    </div>
-    <a class="btn btn-ghost" href="/">View site</a>
+<%
+  var here = ui.currentPage(navPath);
+  var trail = here && here.item.href !== adminPath.replace(/\/$/, '');
+%><!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title><%= (section === 'Overview' ? 'Admin' : 'Admin · ' + section) %> · How You Like Them Apples</title>
+<link rel="icon" href="/static/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/admin.css">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+<a class="adm-skip" href="#main">Skip to content</a>
+<div class="adm<%= navCollapsed ? ' is-collapsed' : '' %>">
+  <div class="adm-sidebar">
+    <%- include('_brand') %>
+    <%- include('_nav') %>
   </div>
-  <%
-    var links = [
-      ['/admin', 'Overview'], ['/admin/analytics', 'Analytics'], ['/admin/members', 'Members'], ['/admin/homepage', 'Homepage'],
-      ['/admin/recipes', 'Recipes'], ['/admin/categories', 'Recipe categories'], ['/admin/posts', 'Blog'], ['/admin/our-faves', 'Our Faves'],
-      ['/admin/blog-categories', 'Blog categories'], ['/admin/tags', 'Tags'],
-      ['/admin/review', 'Review queue', counts.pending], ['/admin/comments', 'Comments', counts.comments], ['/admin/tips', 'Ratings & tips'],
-      ['/admin/messages', 'Messages', counts.unread], ['/admin/newsletter', 'Newsletter']
-    ];
-    if (isAdminRole) links.push(['/admin/users', 'Users']);
-  %>
-  <% var navPath = typeof section !== 'undefined' && section === 'Our Faves' ? '/admin/our-faves' : adminPath; %>
-  <nav class="admin-nav" aria-label="Admin sections" data-admin-nav>
-    <% links.forEach(function(l){ var active = l[0] === '/admin' ? navPath === '/admin' || navPath === '/admin/' : navPath.indexOf(l[0]) === 0; %>
-      <a href="<%= l[0] %>" class="<%= active ? 'active' : '' %>" <%- active ? 'aria-current="page"' : '' %> data-badge="<%= l[2] || 0 %>"><%= l[1] %><% if (l[2]) { %> <span class="admin-badge" aria-label="<%= l[2] %> new"><%= l[2] %></span><% } %></a>
-    <% }) %>
-    <%# links that don't fit on one row move into this menu (static/js/admin.js); without JS the row scrolls %>
-    <div class="admin-nav-more" data-admin-more hidden>
-      <button type="button" class="admin-nav-more-btn" aria-expanded="false" aria-haspopup="true" aria-controls="admin-nav-menu">More <span class="admin-badge" data-more-badge hidden></span> <span aria-hidden="true" data-more-caret>▾</span></button>
-      <ul class="admin-nav-menu" id="admin-nav-menu" hidden></ul>
+  <div class="adm-body">
+    <div class="adm-topbar">
+      <button type="button" class="adm-icon-btn adm-only-narrow" aria-label="Open menu" aria-haspopup="dialog" data-drawer-open><%- ui.icon('menu') %></button>
+      <button type="button" class="adm-icon-btn adm-only-wide" aria-label="<%= navCollapsed ? 'Expand' : 'Collapse' %> sidebar" title="<%= navCollapsed ? 'Expand' : 'Collapse' %> sidebar" data-collapse><%- ui.icon('sidebar') %></button>
+      <nav class="adm-crumbs" aria-label="Breadcrumb"><ol>
+        <% if (here && here.group) { %><li><%= here.group %></li><% } %>
+        <li><% if (!here) { %>Admin<% } else if (trail) { %><a href="<%= here.item.href %>"><%= here.item.label %></a><% } else { %><span aria-current="page"><%= here.item.label %></span><% } %></li>
+      </ol></nav>
+      <div class="adm-topbar-end">
+        <%- ui.menu({ cls: 'adm-btn is-secondary', trigger: ui.icon('plus', 16) + 'Create', entries: [
+          { label: 'Recipe', icon: 'recipe', href: '/recipes/new' }, { label: 'Blog post', icon: 'pen', href: '/admin/posts/new' }, { label: 'Fave', icon: 'heart', href: '/admin/our-faves/new' }] }) %>
+        <a class="adm-btn is-quiet adm-view-site" href="/" target="_blank" rel="noopener" title="View site (opens in a new tab)"><%- ui.icon('external', 16) %><span>View site</span></a>
+        <button type="button" class="adm-icon-btn" aria-label="Switch theme" data-theme-toggle><span data-icon-moon><%- ui.icon('moon') %></span><span data-icon-sun hidden><%- ui.icon('sun') %></span></button>
+        <%- ui.menu({ label: 'Account menu for ' + user.username, cls: 'adm-account', trigger: '<span aria-hidden="true">' + ui.esc(user.username.slice(0, 1).toUpperCase()) + '</span>', entries: [
+          { label: 'My Orchard', icon: 'user', href: '/profile' }, 'separator', { label: 'Log out', icon: 'logout', form: 'adm-logout' }] }) %>
+        <form id="adm-logout" action="/logout" method="post" hidden><input type="hidden" name="_csrf" value="<%= csrf %>"></form>
+      </div>
     </div>
-  </nav>
-  <% if (counts.pending || counts.unread || counts.comments) { %>
-    <div class="admin-alerts" aria-label="Needs attention">
-      <% if (counts.pending) { %><div class="notice admin-alert"><span><%= counts.pending === 1 ? 'There’s 1 new recipe waiting in the review queue.' : 'There are ' + counts.pending + ' recipes waiting in the review queue.' %></span><a class="btn btn-red" href="/admin/review">Review</a></div><% } %>
-      <% if (counts.comments) { %><div class="notice admin-alert"><span><%= counts.comments === 1 ? 'There’s 1 blog comment waiting for approval.' : 'There are ' + counts.comments + ' blog comments waiting for approval.' %></span><a class="btn btn-red" href="/admin/comments">Review</a></div><% } %>
-      <% if (counts.unread) { %><div class="notice admin-alert"><span><%= counts.unread === 1 ? 'You have 1 unread contact message.' : 'You have ' + counts.unread + ' unread contact messages.' %></span><a class="btn btn-ghost" href="/admin/messages">Read</a></div><% } %>
-    </div>
-  <% } %>
+    <main id="main" tabindex="-1">

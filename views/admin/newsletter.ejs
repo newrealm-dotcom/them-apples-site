@@ -1,10 +1,16 @@
 <%- include('_top') %>
-<div class="admin-sec-head"><div><h2>Newsletter</h2><p class="muted"><%= rows.length ? rows.length + ' signup' + (rows.length === 1 ? '' : 's') + '. Source shows where they joined: footer, join form or profile.' : 'No newsletter signups yet.' %></p></div><a class="btn btn-red" href="/admin/newsletter.csv">Download CSV</a></div>
-<% if (!rows.length) { %><div class="empty">When someone signs up, they’ll show up here.</div><% } %>
-<ul class="admin-list">
-  <% rows.forEach(function(r){ %>
-    <li><div class="admin-list-main"><a href="mailto:<%= r.email %>"><b><%= r.email %></b></a><span class="muted small"><%= fmtDate(r.created_at) %><% if (r.source) { %> · <%= r.source %><% } %></span></div>
-      <form method="post" action="/admin/newsletter/delete" class="admin-row-actions"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="email" value="<%= r.email %>"><button class="btn btn-ghost" data-confirm="Remove <%= r.email %> from the list?">Remove</button></form></li>
-  <% }) %>
-</ul>
+<header class="adm-page-head"><div><h1>Newsletter</h1></div><div class="adm-page-actions"><%- ui.button({ label: 'Download CSV', icon: 'download', href: '/admin/newsletter.csv', download: true }) %></div></header>
+<%- include('_filters') %>
+<div class="adm-list" data-results>
+  <%- include('_count', { blank: ['mail', 'No signups yet', 'When someone joins the newsletter, they show up here.'] }) %>
+  <% if (list.rows.length) { %>
+  <table class="adm-table is-simple" role="table"><caption class="sr">Newsletter signups</caption>
+    <thead role="rowgroup"><tr role="row"><%- ui.th('title', 'Email', { list: list, sort: 'email' }) + ui.th('handle', 'Signed up from') + ui.th('updated', 'Date', { list: list, sort: 'joined' }) + ui.th('actions', 'Actions', { hide: true }) %></tr></thead>
+    <tbody role="rowgroup"><% list.rows.forEach(function (r) { %>
+      <tr role="row"><td role="cell" class="is-title"><a href="mailto:<%= r.email %>"><%= r.email %></a></td><td role="cell" class="is-handle" data-label="Signed up from"><%= r.source || 'Not recorded' %></td><td role="cell" class="is-updated"><%= ui.date(r.created_at) %></td>
+        <td role="cell" class="is-actions"><form method="post" action="/admin/newsletter/delete"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="<%= list.href %>"><input type="hidden" name="email" value="<%= r.email %>"><%- ui.button({ label: 'Remove', small: true, variant: 'quiet', type: 'submit', 'aria-label': 'Remove ' + r.email, 'data-confirm': 'They come off the newsletter list. They can sign up again later.', 'data-confirm-title': 'Remove ' + r.email + '?', 'data-confirm-label': 'Remove' }) %></form></td></tr><% }) %>
+    </tbody>
+  </table>
+  <%- include('_pager') %><% } %>
+</div>
 <%- include('_bottom') %>

@@ -1,24 +1,33 @@
 <%- include('_top') %>
-<div class="admin-sec-head"><div><h2>Header background</h2><p class="muted">The photo behind the “What are we picking today?” header on desktop. The left side fades and blurs so the text stays readable, so keep the subject on the right. Best size: about 2400 × 900, landscape.</p></div></div>
-<form method="post" action="/admin/homepage/hero" enctype="multipart/form-data" class="stack admin-form">
+<header class="adm-page-head"><div><h1>Homepage</h1></div><div class="adm-page-actions"><%- ui.button({ label: 'View homepage', icon: 'external', href: '/', target: '_blank', rel: 'noopener' }) %></div></header>
+<form method="post" action="/admin/homepage/hero" enctype="multipart/form-data" data-unsaved>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
-  <div class="admin-thumb-row"><img src="<%= hero.image || '/static/img/hero-bg.webp' %>" alt="" class="admin-thumb-lg" style="width:320px;height:auto"><% if (hero.image) { %><label class="check"><input type="checkbox" name="removeImage"> Go back to the default photo</label><% } else { %><span class="muted">Showing the default photo.</span><% } %></div>
-  <label>New photo <small>JPG, PNG or WebP up to 4 MB.</small><input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
-  <button class="btn btn-red">Save header background</button>
+  <fieldset class="adm-form-section"><legend>Header background</legend>
+    <p class="adm-form-help">The photo behind “What are we picking today?” on desktop. The left side fades and blurs so the text stays readable, so keep the subject on the right. Best size: about 2400 × 900.</p>
+    <div class="adm-form-fields">
+      <img class="adm-preview" src="<%= hero.image || '/static/img/hero-bg.webp' %>" alt="Current header background">
+      <% if (hero.image) { %><label class="adm-choice"><input type="checkbox" name="removeImage"> Go back to the default photo</label><% } %>
+      <div class="adm-field"><label for="hero-image">New photo</label><input id="hero-image" class="adm-file" type="file" name="image" accept="image/jpeg,image/png,image/webp" aria-describedby="hero-help"><p id="hero-help" class="adm-field-help">JPG, PNG or WebP, up to 4 MB.<%= hero.image ? '' : ' The default photo is showing now.' %></p></div>
+      <div><%- ui.button({ label: 'Save header background', variant: 'primary', type: 'submit' }) %></div>
+    </div>
+  </fieldset>
 </form>
-<hr class="admin-hr">
-<div class="admin-sec-head"><div><h2>Homepage promo</h2><p class="muted">A full-width band between the hero and “Fresh off the tree.” Use it for a seasonal feature, a partner or an announcement.</p></div><a class="btn btn-ghost" href="/" target="_blank" rel="noopener">View homepage</a></div>
-<form method="post" action="/admin/homepage" enctype="multipart/form-data" class="stack admin-form">
+<form method="post" action="/admin/homepage" enctype="multipart/form-data" data-unsaved>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
-  <label class="check"><input type="checkbox" name="enabled" <%= promo.enabled ? 'checked' : '' %>> Show the promo on the homepage</label>
-  <label>Header text<input name="heading" maxlength="120" value="<%= promo.heading %>" placeholder="Cider season is here"></label>
-  <label>Body text<textarea name="body" rows="3" maxlength="400"><%= promo.body %></textarea></label>
-  <div class="row">
-    <label>Button text<input name="buttonLabel" maxlength="40" value="<%= promo.buttonLabel %>" placeholder="See the recipes"></label>
-    <label>Button link<input name="buttonHref" maxlength="300" value="<%= promo.buttonHref %>" placeholder="/recipes"></label>
-  </div>
-  <label>Background image <small>Optional. JPG, PNG or WebP up to 4 MB.</small><input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
-  <% if (promo.image) { %><div class="admin-thumb-row"><img src="<%= promo.image %>" alt="" class="admin-thumb-lg"><label class="check"><input type="checkbox" name="removeImage"> Remove image</label></div><% } %>
-  <button class="btn btn-red">Save promo</button>
+  <fieldset class="adm-form-section"><legend>Homepage promo</legend>
+    <p class="adm-form-help">A full-width band between the header and “Fresh off the tree.” Use it for a seasonal feature, a partner or an announcement.</p>
+    <div class="adm-form-fields">
+      <label class="adm-choice"><input type="checkbox" name="enabled"<%= promo.enabled ? ' checked' : '' %>> Show the promo on the homepage</label>
+      <div class="adm-field"><label for="promo-heading">Heading</label><input id="promo-heading" class="adm-input" name="heading" maxlength="120" value="<%= promo.heading %>" placeholder="Cider season is here"></div>
+      <div class="adm-field"><label for="promo-body">Text</label><textarea id="promo-body" class="adm-input" name="body" rows="3" maxlength="400"><%= promo.body %></textarea></div>
+      <div class="adm-two">
+        <div class="adm-field"><label for="promo-label">Button text</label><input id="promo-label" class="adm-input" name="buttonLabel" maxlength="40" value="<%= promo.buttonLabel %>" placeholder="See the recipes"></div>
+        <div class="adm-field"><label for="promo-href">Button link</label><input id="promo-href" class="adm-input" name="buttonHref" maxlength="300" value="<%= promo.buttonHref %>" placeholder="/recipes" aria-describedby="promo-href-help"><p id="promo-href-help" class="adm-field-help">Starts with / or https://</p></div>
+      </div>
+      <% if (promo.image) { %><img class="adm-preview" src="<%= promo.image %>" alt="Current promo image"><label class="adm-choice"><input type="checkbox" name="removeImage"> Remove image</label><% } %>
+      <div class="adm-field"><label for="promo-image">Background image (optional)</label><input id="promo-image" class="adm-file" type="file" name="image" accept="image/jpeg,image/png,image/webp" aria-describedby="promo-image-help"><p id="promo-image-help" class="adm-field-help">JPG, PNG or WebP, up to 4 MB.</p></div>
+      <div><%- ui.button({ label: 'Save promo', variant: 'primary', type: 'submit' }) %></div>
+    </div>
+  </fieldset>
 </form>
 <%- include('_bottom') %>

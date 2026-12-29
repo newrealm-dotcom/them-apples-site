@@ -1,0 +1,10 @@
+<%# search box and dropdowns, kept in the URL %>
+<% var def = list.def, p = list.params; %>
+<form class="adm-filters" role="search" action="<%= def.path %>">
+  <label class="adm-search"><span class="sr"><%= def.search %></span><%- ui.icon('search', 16) %><input type="search" name="q" maxlength="100" placeholder="<%= def.search %>" value="<%= p.q %>" autocomplete="off"></label>
+  <% Object.keys(def.filters).forEach(function (name) { var f = def.filters[name]; %>
+    <div class="adm-select"><select name="<%= name %>" aria-label="<%= f.label %>"><option value=""><%= f.all %></option><% Object.keys(f.options).forEach(function (v) { %><option value="<%= v %>"<%= p.filters[name] === v ? ' selected' : '' %>><%= f.options[v] %></option><% }) %></select><%- ui.icon('down', 16) %></div>
+  <% }) %>
+  <% Object.entries(list.keep).forEach(function (k) { %><input type="hidden" name="<%= k[0] %>" value="<%= k[1] %>"><% }) %>
+  <button type="submit" class="sr">Search</button>
+</form>

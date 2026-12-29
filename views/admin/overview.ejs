@@ -1,27 +1,32 @@
 <%- include('_top') %>
-<ul class="admin-stats">
-  <li><b><%= counts.recipes %></b><span>Published recipes</span></li>
-  <li class="<%= counts.pending ? 'is-alert' : '' %>"><b><%= counts.pending %></b><span>Pending review</span></li>
-  <li><b><%= counts.drafts %></b><span>Recipe drafts</span></li>
-  <li><b><%= counts.posts %></b><span>Blog posts</span></li>
-  <li><b><%= counts.categories %></b><span>Recipe categories</span></li>
-  <li><b><%= counts.tags %></b><span>Tags</span></li>
-  <li><b><%= counts.blogCategories %></b><span>Blog categories</span></li>
-  <li><b><%= counts.faves %></b><span>Our Faves posts</span></li>
-  <li><b><%= counts.members %></b><span>Members</span></li>
-  <li><b><%= counts.subscribers %></b><span>Newsletter</span></li>
-  <li><b><%= counts.tipsRecent %></b><span>Ratings this week</span></li>
-  <li class="<%= counts.comments ? 'is-alert' : '' %>"><b><%= counts.comments %></b><span>Comments to review</span></li>
-  <li class="<%= counts.unread ? 'is-alert' : '' %>"><b><%= counts.unread %></b><span>Unread messages</span></li>
+<header class="adm-page-head"><div><h1>Overview</h1></div></header>
+<section class="adm-panel" aria-label="Needs attention">
+  <div class="adm-panel-head"><h2>Needs attention</h2></div>
+  <% if (tasks.length) { %>
+    <ul class="adm-tasks"><% tasks.forEach(function (t) { %>
+      <li><%- ui.icon(t.icon, 20) %><div><p class="adm-task-title"><%= t.title %></p><% if (t.detail) { %><p class="adm-task-detail"><%= t.detail %></p><% } %></div><%- ui.button({ label: t.action, href: t.href }) %></li>
+    <% }) %></ul>
+  <% } else { %><div class="adm-quiet"><%- ui.icon('check') %><p>All caught up. Nothing is waiting for you.</p></div><% } %>
+</section>
+<ul class="adm-stats" aria-label="Key figures">
+  <%- ui.stat('Published recipes', ui.num(f.free + f.premium), ui.num(f.free) + ' free, ' + ui.num(f.premium) + ' members only', '/admin/recipes?status=published') %>
+  <%- ui.stat('Members', ui.num(f.members), '+' + ui.num(f.membersNew) + ' in 7 days', '/admin/members') %>
+  <%- ui.stat('Newsletter signups', ui.num(f.newsletter), '+' + ui.num(f.newsletterNew) + ' in 7 days', '/admin/newsletter') %>
+  <%- ui.stat('Recipe saves', ui.num(f.saves), 'Last 7 days', '/admin/members') %>
+  <%- ui.stat('Ratings', ui.num(f.ratings), 'Last 7 days', '/admin/tips') %>
 </ul>
-<div class="admin-actions">
-  <a class="btn btn-red" href="/recipes/new">New recipe</a>
-  <a class="btn btn-ghost" href="/admin/posts/new">New blog post</a>
-  <a class="btn btn-ghost" href="/admin/homepage">Edit homepage promo</a>
-  <a class="btn btn-ghost" href="/admin/members">Member engagement</a>
-  <a class="btn btn-ghost" href="/admin/categories">Recipe categories</a>
-  <a class="btn btn-ghost" href="/admin/tags">Tags</a>
-  <a class="btn btn-ghost" href="/admin/blog-categories">Blog categories</a>
-  <a class="btn btn-ghost" href="/admin/newsletter.csv">Download subscribers</a>
+<div class="adm-columns">
+  <section class="adm-panel" aria-label="Recently updated">
+    <div class="adm-panel-head"><h2>Recently updated</h2><a href="/admin/recipes">All recipes</a></div>
+    <% if (!content.length) { %><%- ui.empty('recipe', 'Nothing here yet') %><% } else { %>
+    <ul class="adm-feed"><% content.forEach(function (c) { %>
+      <li><div><a href="<%= c.href %>"><%= c.title %></a><p><%= c.type %>, <%= ui.date(c.at) %></p></div><%- ui.status(c.status) %></li>
+    <% }) %></ul><% } %>
+  </section>
+  <section class="adm-panel" aria-label="Member activity">
+    <div class="adm-panel-head"><h2>Member activity</h2><a href="/admin/members">All members</a></div>
+    <%- include('_activity') %>
+  </section>
 </div>
+<ul class="adm-library" aria-label="Library"><% library.forEach(function (l) { %><li><a href="<%= l[2] %>"><%= ui.plural(l[0], l[1], l[3]) %></a></li><% }) %></ul>
 <%- include('_bottom') %>

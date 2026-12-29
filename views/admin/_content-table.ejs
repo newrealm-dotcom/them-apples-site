@@ -1,0 +1,56 @@
+<%# The table behind Recipes, Blog and Our Faves. Row menus and the bulk bar all submit the one #bulk form. %>
+<%
+  var recipe = kind === 'recipe', noun = recipe ? 'recipe' : 'post';
+  var lost = recipe ? 'The saves and ratings members added are deleted too.' : 'Any comments are deleted too.';
+  var act = function (label, icon, value, extra) { return Object.assign({ label: label, icon: icon, form: 'bulk', name: 'one', value: value }, extra); };
+  var many = function (label, value, icon) { return { label: label, icon: icon, form: 'bulk', name: 'action', value: value }; };
+  var canClone = recipe || isAdminRole;
+%>
+<form id="bulk" method="post" action="<%= recipe ? '/admin/recipes/bulk' : '/admin/posts/bulk' %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="<%= list.href %>"></form>
+<div class="adm-table-wrap">
+  <table class="adm-table" role="table">
+    <caption class="sr"><%= section %></caption>
+    <thead role="rowgroup"><tr role="row">
+      <th role="columnheader" scope="col" class="is-check"><%- ui.check('Select all on this page', { 'data-select-all': true, autocomplete: 'off' }) %></th>
+      <%- ui.th('thumb', 'Photo', { hide: true }) %><%- ui.th('title', 'Title', { list: list, sort: 'title' }) %>
+      <%- recipe ? ui.th('status', 'Status') + ui.th('plan', 'Access') : ui.th('status', 'Status', { list: list, sort: 'status' }) + ui.th('published', 'Published') %>
+      <%- ui.th('updated', 'Updated', { list: list, sort: 'updated' }) %><%- ui.th('actions', 'Actions', { hide: true }) %>
+    </tr></thead>
+    <tbody role="rowgroup">
+      <% list.rows.forEach(function (r) {
+        var live = r.status === 'published' && !r.scheduled;
+        var edit = recipe ? '/recipes/' + r.slug + '/edit' : '/admin/posts/' + r.id + '/edit' + (faves ? '?from=faves' : '');
+        var view = recipe ? '/recipes/' + r.slug : '/blog/' + r.slug;
+        var img = recipe ? r.image : r.cover; %>
+        <tr role="row">
+          <td role="cell" class="is-check"><%- ui.check('Select ' + r.title, { name: 'ids', value: r.id, form: 'bulk', 'data-title': r.title, 'data-live': live, autocomplete: 'off' }) %></td>
+          <td role="cell" class="is-thumb"><% if (img) { %><img src="<%= img %>" alt="" width="48" height="36" loading="lazy"><% } else { %><span class="adm-no-photo" title="No photo"><%- ui.icon(recipe ? 'recipe' : 'pen', 16) %></span><% } %></td>
+          <td role="cell" class="is-title"><a href="<%= edit %>"><%= r.title %></a></td>
+          <td role="cell" class="is-status"><%- ui.status(r.scheduled ? 'scheduled' : r.status) %></td>
+          <% if (recipe) { %><td role="cell" class="is-plan"><%- r.premium ? ui.badge('brand', 'Members', 'lock') : ui.badge('plain', 'Free') %></td>
+          <% } else { %><td role="cell" class="is-published" data-label="Published"><%= r.status === 'published' ? ui.date(r.created_at) : 'Not yet' %></td><% } %>
+          <td role="cell" class="is-updated"><%= ui.date(r.updated_at) %></td>
+          <td role="cell" class="is-actions"><%- ui.menu({ label: 'Actions for ' + r.title, cls: 'adm-icon-btn', trigger: ui.icon('dots'), entries: [
+            { label: 'Edit', icon: 'pen', href: edit }, { label: live ? 'View' : 'Preview', icon: 'eye', href: view },
+            recipe && (r.premium ? act('Make free', 'unlock', 'free|' + r.id) : act('Make members only', 'lock', 'premium|' + r.id)),
+            canClone && act('Clone', 'copy', 'clone|' + r.id),
+            isAdminRole && 'separator',
+            isAdminRole && act('Delete', 'trash', 'delete|' + r.id, { danger: true, 'data-confirm-title': 'Delete “' + r.title + '”?', 'data-confirm-label': 'Delete ' + noun,
+              'data-confirm': (live ? 'It is live now, and its page will stop working. ' : '') + lost + ' This can’t be undone.' })
+          ] }) %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+  <p class="sr" role="status" data-bulk-status></p>
+  <div class="adm-bulk" role="group" aria-label="Actions for selected rows" hidden>
+    <span class="adm-bulk-count"></span>
+    <div class="adm-bulk-actions">
+      <%- ui.menu({ align: 'start', cls: 'adm-btn is-secondary is-small', trigger: 'Set status ' + ui.icon('down', 14), entries: (recipe ? ['published', 'pending', 'draft', 'rejected'] : ['published', 'draft']).map(function (s) { return many(s.charAt(0).toUpperCase() + s.slice(1), 'status:' + s); }) }) %>
+      <% if (recipe) { %><%- ui.menu({ align: 'start', cls: 'adm-btn is-secondary is-small', trigger: 'Set access ' + ui.icon('down', 14), entries: [many('Make members only', 'premium', 'lock'), many('Make free', 'free', 'unlock')] }) %><% } %>
+      <% if (canClone) { %><%- ui.button({ label: 'Clone', small: true, type: 'submit', form: 'bulk', name: 'action', value: 'clone' }) %><% } %>
+      <% if (isAdminRole) { %><%- ui.button({ label: 'Delete', small: true, variant: 'danger', type: 'submit', form: 'bulk', name: 'action', value: 'delete', 'data-confirm-bulk': noun, 'data-lost': lost }) %><% } %>
+    </div>
+    <button type="button" class="adm-icon-btn" aria-label="Clear selection" title="Clear selection" data-clear-picked><%- ui.icon('close', 16) %></button>
+  </div>
+</div>

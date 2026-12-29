@@ -1,19 +1,24 @@
 <%- include('_top') %>
-<div class="admin-sec-head"><div><h2>Ratings &amp; tips</h2><p class="muted">What members say after they make a recipe. Remove a tip that breaks the rules, or the whole rating.</p></div></div>
-<% if (!tips.length) { %><div class="empty">No ratings yet.</div><% } %>
-<ul class="admin-list">
-  <% tips.forEach(function(t){ %>
-    <li class="admin-review">
-      <div class="admin-list-main">
-        <span><b>@<%= t.username %></b> <span aria-label="<%= t.stars %> out of 5"><%= '🍎'.repeat(t.stars) %></span> on <a href="/recipes/<%= t.slug %>#made-it"><%= t.title %></a> <span class="muted small">· <%= fmtDate(t.created_at) %></span></span>
-        <% if (t.tip) { %><p><%= t.tip %></p><% } %>
-      </div>
-      <form method="post" action="/admin/tips/delete" class="admin-row-actions"><input type="hidden" name="_csrf" value="<%= csrf %>">
-        <input type="hidden" name="user_id" value="<%= t.user_id %>"><input type="hidden" name="recipe_id" value="<%= t.recipe_id %>">
-        <% if (t.tip) { %><button class="btn btn-ghost" name="only" value="tip">Remove tip</button><% } %>
-        <button class="btn btn-ghost" name="only" value="all" data-confirm="Delete this rating?">Delete rating</button>
-      </form>
-    </li>
-  <% }) %>
-</ul>
+<header class="adm-page-head"><div><h1>Ratings &amp; tips</h1><p>What members say after they make a recipe.</p></div></header>
+<%- include('_filters') %>
+<div class="adm-list" data-results>
+  <%- include('_count', { blank: ['star', 'No ratings yet', 'When a member rates a recipe, it shows up here.'] }) %>
+  <% if (list.rows.length) { %>
+  <ul class="adm-panel adm-comments">
+    <% list.rows.forEach(function (t) { %>
+      <li>
+        <div>
+          <p><b><%= t.username %></b> gave <a href="/recipes/<%= t.slug %>#made-it"><%= t.title %></a> <span class="adm-stars"><%= t.stars %> of 5 apples</span><span class="adm-muted">, <%= ui.date(t.created_at) %></span></p>
+          <% if (t.tip) { %><p class="adm-comment-text"><%= t.tip %></p><% } %>
+        </div>
+        <form method="post" action="/admin/tips/delete" class="adm-row-buttons"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="<%= list.href %>">
+          <input type="hidden" name="user_id" value="<%= t.user_id %>"><input type="hidden" name="recipe_id" value="<%= t.recipe_id %>">
+          <% if (t.tip) { %><%- ui.button({ label: 'Remove tip', small: true, type: 'submit', name: 'only', value: 'tip', 'data-confirm': 'The words come off the recipe page. The rating stays. This can’t be undone.', 'data-confirm-title': 'Remove ' + t.username + '’s tip?', 'data-confirm-label': 'Remove tip' }) %><% } %>
+          <%- ui.button({ label: 'Delete rating', small: true, variant: 'danger', type: 'submit', name: 'only', value: 'all', 'data-confirm': 'The rating and any tip with it are deleted, and the recipe’s average changes. This can’t be undone.', 'data-confirm-title': 'Delete ' + t.username + '’s rating?', 'data-confirm-label': 'Delete rating' }) %>
+        </form>
+      </li>
+    <% }) %>
+  </ul>
+  <%- include('_pager') %><% } %>
+</div>
 <%- include('_bottom') %>

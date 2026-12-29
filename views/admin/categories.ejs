@@ -1,23 +1,32 @@
 <%- include('_top') %>
-<div class="admin-sec-head"><div><h2><%= section %></h2><p class="muted"><%= kind === 'recipe' ? 'These are the chips on the homepage and the filters on the recipes page. Lower sort numbers show first.' : 'Group blog posts. Readers can filter the blog by these.' %></p></div></div>
-<form method="post" action="<%= base %>" class="admin-inline-form">
-  <input type="hidden" name="_csrf" value="<%= csrf %>">
-  <label>Name<input name="name" required maxlength="60" placeholder="<%= kind === 'recipe' ? 'e.g. Salads' : 'e.g. Recipes roundups' %>"></label>
-  <label>Sort order<input type="number" name="sort" value="<%= cats.length %>"></label>
-  <button class="btn btn-red">Add category</button>
-</form>
-<ul class="admin-list">
-  <% cats.forEach(function(c){ %>
-    <li>
-      <form method="post" action="<%= base %>/<%= c.slug %>" class="admin-inline-form">
-        <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <label class="sr" for="n-<%= c.slug %>">Name</label><input id="n-<%= c.slug %>" name="name" value="<%= c.name %>" maxlength="60">
-        <label class="sr" for="s-<%= c.slug %>">Sort</label><input id="s-<%= c.slug %>" type="number" name="sort" value="<%= c.sort %>" class="admin-num">
-        <span class="muted small"><%= c.slug %> · <%= c.n %> <%= kind === 'recipe' ? 'recipe' : 'post' %><%= c.n === 1 ? '' : 's' %></span>
-        <button class="btn btn-ghost" name="action" value="save">Save</button>
-        <button class="btn btn-ghost" name="action" value="delete" data-confirm="Delete “<%= c.name %>”?" <%= c.n ? 'disabled title=\"Move its items first\"' : '' %>>Delete</button>
-      </form>
-    </li>
-  <% }) %>
-</ul>
+<% var recipes = kind === 'recipe', noun = recipes ? 'recipe' : 'post'; %>
+<header class="adm-page-head"><div><h1><%= section %></h1><p><%= recipes ? 'The chips on the homepage and the filters on the recipes page.' : 'Readers can filter the blog by these.' %> Lower order numbers show first. You can delete a category once nothing uses it.</p></div></header>
+<section class="adm-panel adm-section-first" aria-label="Add a category">
+  <div class="adm-panel-head"><h2>Add a category</h2></div>
+  <form method="post" action="<%= base %>" class="adm-inline-form"><input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="adm-field"><label for="new-category">Name</label><input id="new-category" class="adm-input" name="name" required maxlength="60" placeholder="<%= recipes ? 'Salads' : 'Recipe roundups' %>"></div>
+    <div class="adm-field"><label for="new-order">Order</label><input id="new-order" class="adm-input" type="number" name="sort" value="<%= cats.length %>"></div>
+    <%- ui.button({ label: 'Add category', variant: 'primary', type: 'submit' }) %>
+  </form>
+</section>
+<% if (!cats.length) { %><%- ui.empty('folder', 'No categories yet', 'Add the first one above.') %><% } else { %>
+<table class="adm-table is-simple adm-actions-wide" role="table">
+  <caption class="sr"><%= section %></caption>
+  <thead role="rowgroup"><tr role="row"><%- ui.th('name-edit', 'Name') + ui.th('order-edit', 'Order') + ui.th('slug', 'ID in web addresses') + ui.th('number', recipes ? 'Recipes' : 'Posts') + ui.th('actions', 'Actions', { hide: true }) %></tr></thead>
+  <tbody role="rowgroup">
+    <% cats.forEach(function (c) { var id = 'cat-' + c.slug; %>
+      <tr role="row">
+        <td role="cell" class="is-name-edit"><input class="adm-input" form="<%= id %>" name="name" value="<%= c.name %>" required maxlength="60" autocomplete="off" aria-label="Name of <%= c.name %>"></td>
+        <td role="cell" class="is-order-edit"><input class="adm-input" form="<%= id %>" type="number" name="sort" value="<%= c.sort %>" autocomplete="off" aria-label="Order of <%= c.name %>"></td>
+        <td role="cell" class="is-slug"><code><%= c.slug %></code></td>
+        <td role="cell" class="is-number" data-label="<%= recipes ? 'Recipes' : 'Posts' %>"><%= ui.num(c.n) %></td>
+        <td role="cell" class="is-actions"><form id="<%= id %>" method="post" action="<%= base %>/<%= c.slug %>" class="adm-row-buttons" data-edit-row><input type="hidden" name="_csrf" value="<%= csrf %>">
+          <%- ui.button({ label: 'Save', small: true, type: 'submit', name: 'action', value: 'save', 'data-save-row': true, 'aria-label': 'Save ' + c.name }) %>
+          <% if (!c.n && !c.fixed) { %><%- ui.button({ label: 'Delete', small: true, variant: 'danger', type: 'submit', name: 'action', value: 'delete', formnovalidate: true, 'aria-label': 'Delete ' + c.name, 'data-confirm': 'Nothing uses it right now. This can’t be undone.', 'data-confirm-title': 'Delete “' + c.name + '”?', 'data-confirm-label': 'Delete category' }) %><% } %>
+        </form></td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>
+<% } %>
 <%- include('_bottom') %>

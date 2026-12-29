@@ -1,0 +1,12 @@
+<nav class="adm-nav" aria-label="Admin">
+  <% ui.NAV.forEach(function (g) { if (g.adminOnly && !isAdminRole) return; %>
+    <div class="adm-nav-group">
+      <% if (g.label) { %><h2><%= g.label %></h2><% } %>
+      <ul>
+        <% g.items.forEach(function (i) { var n = i.badge ? counts[i.badge] : 0; %>
+          <li><a href="<%= i.href %>" class="adm-nav-link" title="<%= i.label %>"<%- ui.isActive(i.href, navPath) ? ' aria-current="page"' : '' %>><%- ui.icon(i.icon) %><span class="adm-nav-label"><%= i.label %></span><% if (n) { %><span class="adm-nav-count"><%= n %><span class="sr"> waiting</span></span><% } %></a></li>
+        <% }) %>
+      </ul>
+    </div>
+  <% }) %>
+</nav>

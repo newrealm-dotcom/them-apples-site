@@ -1,36 +1,27 @@
 <%- include('_top') %>
-<div class="admin-sec-head"><div><h2>Comments</h2><p class="muted"><%= pending.length ? pending.length + ' comment' + (pending.length === 1 ? '' : 's') + ' waiting for approval.' : 'All caught up. No comments are waiting.' %> Comments only show on a blog post after you approve them.</p></div></div>
-<% if (pending.length) { %>
-<ul class="admin-list">
-  <% pending.forEach(function(c){ %>
-    <li class="admin-review is-unread">
-      <div class="admin-list-main">
-        <span><b><a href="/blog/<%= c.post_slug %>#comments"><%= c.post_title %></a></b> <span class="muted small">· from <%= c.display_name %> · <%= fmtDate(c.created_at) %></span></span>
-        <p class="admin-msg"><%= c.body %></p>
-      </div>
-      <form method="post" action="/admin/comments/<%= c.id %>" class="admin-row-actions"><input type="hidden" name="_csrf" value="<%= csrf %>">
-        <button class="btn btn-red" name="action" value="approve">Approve</button>
-        <button class="btn btn-ghost" name="action" value="deny">Deny</button>
-      </form>
-    </li>
-  <% }) %>
-</ul>
-<% } %>
+<header class="adm-page-head"><div><h1>Comments</h1><p><%= pending.length ? ui.plural(pending.length, 'comment') + ' waiting, oldest first. ' : '' %>Only approved comments show on the blog.</p></div></header>
+<% var row = function (c, reviewed) { %>
+  <li>
+    <div>
+      <p><% if (reviewed) { %><%- ui.status(c.status) %> <% } %><b><%= c.display_name %></b> on <a href="/blog/<%= c.post_slug %>#comments"><%= c.post_title %></a><span class="adm-muted">, <%= ui.date(c.created_at) %></span></p>
+      <p class="adm-comment-text"><%= c.body %></p>
+    </div>
+    <form method="post" action="/admin/comments/<%= c.id %>" class="adm-row-buttons"><input type="hidden" name="_csrf" value="<%= csrf %>">
+      <% if (reviewed) { %>
+        <%- c.status === 'denied' ? ui.button({ label: 'Approve', small: true, type: 'submit', name: 'action', value: 'approve' }) : ui.button({ label: 'Hide', small: true, type: 'submit', name: 'action', value: 'deny' }) %>
+        <%- ui.button({ label: 'Delete', small: true, variant: 'danger', type: 'submit', name: 'action', value: 'delete', 'data-confirm': 'It is removed for good. This can’t be undone.', 'data-confirm-title': 'Delete ' + c.display_name + '’s comment?', 'data-confirm-label': 'Delete comment' }) %>
+      <% } else { %>
+        <%- ui.button({ label: 'Deny', type: 'submit', name: 'action', value: 'deny', 'aria-label': 'Deny ' + c.display_name + '’s comment' }) %>
+        <%- ui.button({ label: 'Approve', variant: 'primary', type: 'submit', name: 'action', value: 'approve', 'aria-label': 'Approve ' + c.display_name + '’s comment' }) %>
+      <% } %>
+    </form>
+  </li>
+<% }; %>
+<% if (!pending.length) { %><%- ui.empty('check', 'All caught up', 'New blog comments wait here for your approval.') %><% } else { %><ul class="adm-panel adm-comments"><% pending.forEach(function (c) { row(c, false); }) %></ul><% } %>
 <% if (recent.length) { %>
-<h3 style="margin-top:2rem">Recently reviewed</h3>
-<ul class="admin-list">
-  <% recent.forEach(function(c){ %>
-    <li class="admin-review">
-      <div class="admin-list-main">
-        <span><span class="status"><%= c.status %></span> <b><a href="/blog/<%= c.post_slug %>#comments"><%= c.post_title %></a></b> <span class="muted small">· from <%= c.display_name %> · <%= fmtDate(c.created_at) %></span></span>
-        <p class="admin-msg"><%= c.body %></p>
-      </div>
-      <form method="post" action="/admin/comments/<%= c.id %>" class="admin-row-actions"><input type="hidden" name="_csrf" value="<%= csrf %>">
-        <% if (c.status === 'denied') { %><button class="btn btn-ghost" name="action" value="approve">Approve</button><% } else { %><button class="btn btn-ghost" name="action" value="deny">Hide</button><% } %>
-        <button class="btn btn-ghost" name="action" value="delete" data-confirm="Delete this comment for good?">Delete</button>
-      </form>
-    </li>
-  <% }) %>
-</ul>
+<section class="adm-panel adm-section" aria-label="Recently reviewed">
+  <div class="adm-panel-head"><h2>Recently reviewed</h2></div>
+  <ul class="adm-comments"><% recent.forEach(function (c) { row(c, true); }) %></ul>
+</section>
 <% } %>
 <%- include('_bottom') %>

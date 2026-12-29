@@ -1,21 +1,39 @@
 <%- include('_top') %>
-<div class="admin-sec-head"><div><h2>Review queue</h2><p class="muted"><%= pending.length ? pending.length + ' recipe' + (pending.length === 1 ? '' : 's') + ' waiting. Open one to see it exactly as it will appear.' : 'All caught up. Nothing is waiting for review.' %></p></div></div>
-<ul class="admin-list">
-  <% pending.forEach(function(r){ var ni = r.ingredientGroups.reduce(function(a,g){ return a + g.items.length; }, 0), ns = r.stepGroups.reduce(function(a,g){ return a + g.steps.length; }, 0); %>
-    <li class="admin-review">
-      <span class="admin-list-img"><%- include('../partials/art', { r: r }) %></span>
-      <div class="admin-list-main">
-        <a href="/recipes/<%= r.slug %>"><b><%= r.title %></b></a>
-        <span class="muted small">From @<%= r.author || 'a member' %> on <%= fmtDate(r.created_at) %> · <%= r.categoryName %> · <%= ni %> ingredients, <%= ns %> steps</span>
+<header class="adm-page-head"><div><h1>Review queue</h1><% if (pending.length) { %><p><%= ui.plural(pending.length, 'recipe') %> waiting, oldest first.</p><% } %></div></header>
+<% if (!pending.length) { %><%- ui.empty('check', 'All caught up', 'Recipes that members submit wait here for you to publish or reject.') %><% } %>
+<% pending.forEach(function (r, i) {
+  var ni = r.ingredientGroups.reduce(function (a, g) { return a + (g.items || []).length; }, 0), ns = r.stepGroups.reduce(function (a, g) { return a + g.steps.length; }, 0);
+  var facts = [r.totalMin ? fmtTime(r.totalMin) : '', r.serves ? 'Serves ' + r.serves : '', r.categoryName].concat(r.tagList).filter(Boolean); %>
+  <article class="adm-panel adm-review">
+    <header>
+      <% if (r.image) { %><img src="<%= r.image %>" alt="" width="160" height="120"><% } else { %><span class="adm-review-blank">No photo</span><% } %>
+      <div>
+        <h2><a href="/recipes/<%= r.slug %>"><%= r.title %></a></h2>
+        <p class="adm-muted">From <%= r.author || 'a member' %>, <%= ui.date(r.created_at) %></p>
         <% if (r.description) { %><p><%= r.description %></p><% } %>
+        <p class="adm-muted"><%= facts.join(', ') %></p>
       </div>
-      <form method="post" action="/admin/review/<%= r.id %>" class="admin-row-actions"><input type="hidden" name="_csrf" value="<%= csrf %>">
-        <a class="btn btn-ghost" href="/admin/recipes/<%= r.id %>/edit">Edit</a>
-        <button class="btn btn-red" name="action" value="approve">Publish</button>
-        <button class="btn btn-ghost" name="action" value="approve-premium">Publish as members-only</button>
-        <button class="btn btn-ghost" name="action" value="reject">Reject</button>
-      </form>
-    </li>
-  <% }) %>
-</ul>
+      <%- ui.button({ label: 'Edit', icon: 'pen', variant: 'quiet', href: '/recipes/' + r.slug + '/edit' }) %>
+    </header>
+    <details<%= i === 0 ? ' open' : '' %>>
+      <summary><%= ui.plural(ni, 'ingredient') %> and <%= ui.plural(ns, 'step') %></summary>
+      <div class="adm-review-body">
+        <div><h3>Ingredients</h3>
+          <% r.ingredientGroups.forEach(function (g) { %><% if (g.group) { %><h4><%= g.group %></h4><% } %><ul><% (g.items || []).forEach(function (it) { %><li><%= [fmtQty(it.qty), it.unit, it.name].filter(Boolean).join(' ') %><% if (it.url) { %> <span class="adm-review-url">(<%= it.url %>)</span><% } %></li><% }) %></ul><% }) %>
+        </div>
+        <div><h3>Steps</h3>
+          <% r.stepGroups.forEach(function (g) { %><% if (g.group) { %><h4><%= g.group %></h4><% } %><ol><% g.steps.forEach(function (st) { %><li><%= st.text %></li><% }) %></ol><% }) %>
+          <% if (r.notes) { %><h3>Notes</h3><p class="adm-comment-text"><%= r.notes %></p><% } %>
+        </div>
+      </div>
+    </details>
+    <form method="post" action="/admin/review/<%= r.id %>" class="adm-decide"><input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="adm-row-buttons">
+        <%- ui.button({ label: 'Reject', type: 'submit', name: 'action', value: 'reject', 'aria-label': 'Reject ' + r.title }) %>
+        <%- ui.button({ label: 'Publish for members only', icon: 'lock', type: 'submit', name: 'action', value: 'approve-premium' }) %>
+        <%- ui.button({ label: 'Publish', variant: 'primary', type: 'submit', name: 'action', value: 'approve', 'aria-label': 'Publish ' + r.title }) %>
+      </div>
+    </form>
+  </article>
+<% }) %>
 <%- include('_bottom') %>

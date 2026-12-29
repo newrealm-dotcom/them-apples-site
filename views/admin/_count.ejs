@@ -1,0 +1,6 @@
+<%# how many matched, and what to show when nothing did %>
+<div class="adm-results">
+  <p role="status"><%= list.total ? ui.num(list.total) + (list.filtered ? ' matching ' : ' ') + list.def.noun + (list.total === 1 ? '' : 's') + (list.pages > 1 ? ', showing ' + list.first + '–' + (list.first + list.rows.length - 1) : '') : 'No ' + (list.filtered ? 'matching ' : '') + list.def.noun + 's' %></p>
+  <% if (list.filtered) { %><a href="<%= list.clearHref %>">Clear filters</a><% } %>
+</div>
+<% if (!list.rows.length) { %><%- list.filtered ? ui.empty('search', 'No ' + list.def.noun + 's match', 'Try fewer words, or clear the filters to see everything.') : ui.empty(blank[0], blank[1], blank[2]) %><% } %>

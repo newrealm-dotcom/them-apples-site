@@ -2,13 +2,16 @@
 // Editors and admins ("staff") manage content; only admins manage user roles.
 const { all, get, run, loadCategories, CATEGORIES, CATEGORY_NAME, BLOG_CATEGORIES, hydrateRecipe, splitList } = require('./db');
 const ga = require('./ga');
+const ui = require('./admin-ui');
+const { LISTS, PER_PAGE, parseList, sortParams, listHref, isFiltered, contains } = require('./admin-list');
 
 const RECIPE_STATUSES = ['published', 'draft', 'pending', 'rejected'];
 const POST_STATUSES = ['published', 'draft'];
-const PAGE_SIZE = 20;
 
 module.exports = function mountAdmin(app, h) {
-  const { flash, slugify, uniqueSlug, savePhoto, parseGroups, notFound, upload, csrfOk, fmtQty } = h;
+  const { flash, slugify, uniqueSlug, savePhoto, upload, csrfOk } = h;
+  // staff get the admin's own "not found" page; everyone else gets the site's
+  const notFound = res => (res.req.user && res.req.user.isStaff ? view(res.status(404), 'not-found', { section: 'Not found' }) : h.notFound(res));
 
   // ---------- access ----------
   function requireStaff(req, res, next) {
@@ -24,31 +27,45 @@ module.exports = function mountAdmin(app, h) {
   }
   app.use('/admin', requireStaff);
 
-  // Counts used by the nav badges, the alert banners and the overview.
+  // Shared by every admin page: the sidebar's waiting counts and how the sidebar was left.
   app.use('/admin', async (req, res, next) => {
-    const c = await get(`SELECT
-      (SELECT COUNT(*)::int FROM recipes WHERE status = 'published') AS recipes,
+    res.locals.counts = await get(`SELECT
       (SELECT COUNT(*)::int FROM recipes WHERE status = 'pending') AS pending,
-      (SELECT COUNT(*)::int FROM recipes WHERE status = 'draft') AS drafts,
-      (SELECT COUNT(*)::int FROM posts WHERE NOT (category = 'our-faves' OR (',' || categories || ',') LIKE '%,our-faves,%')) AS posts,
-      (SELECT COUNT(*)::int FROM posts WHERE category = 'our-faves' OR (',' || categories || ',') LIKE '%,our-faves,%') AS faves,
-      (SELECT COUNT(*)::int FROM categories) AS categories,
-      (SELECT COUNT(*)::int FROM blog_categories) AS "blogCategories",
-      (SELECT COUNT(*)::int FROM users) AS members,
-      (SELECT COUNT(*)::int FROM subscribers) AS subscribers,
       (SELECT COUNT(*)::int FROM messages WHERE read_at IS NULL) AS unread,
-      (SELECT COUNT(*)::int FROM post_comments WHERE status = 'pending') AS comments,
-      (SELECT COUNT(*)::int FROM ratings WHERE created_at > now() - interval '7 days') AS "tipsRecent"`);
-    c.tags = (await allTagCounts()).length;
-    res.locals.counts = c;
+      (SELECT COUNT(*)::int FROM post_comments WHERE status = 'pending') AS comments`);
+    res.locals.ui = ui;
     res.locals.isAdminRole = req.user.role === 'admin';
-    res.locals.adminPath = req.originalUrl.split('?')[0];
+    res.locals.navPath = res.locals.adminPath = req.originalUrl.split('?')[0];
+    res.locals.navCollapsed = /(?:^|;\s*)apples_admin_nav=collapsed/.test(req.headers.cookie || '');
     next();
   });
 
-  const view = (res, name, locals) => res.render(`admin/${name}`, { title: 'Admin', ...locals });
+  const view = (res, name, locals) => res.render(`admin/${name}`, locals);
   const intIds = v => (Array.isArray(v) ? v : v ? [v] : []).map(x => parseInt(x, 10)).filter(Number.isInteger).slice(0, 500);
-  const pageOf = req => Math.max(1, parseInt(req.query.page, 10) || 1);
+  // Forms send back the list address they came from, so filters and the page number survive an action.
+  const backTo = (req, fallback) => { const b = String((req.body && req.body.back) || ''); return b === fallback || b.startsWith(fallback + '?') ? b : fallback; };
+  // A row's own menu sends one=action|id; the bulk bar sends action plus the ticked ids.
+  function chosen(req) {
+    const one = /^([a-z:]+)\|(\d{1,9})$/.exec(String(req.body.one || ''));
+    return one ? { action: one[1], ids: [Number(one[2])] } : { action: String(req.body.action || ''), ids: intIds(req.body.ids) };
+  }
+  const named = (rows, noun) => (rows.length === 1 ? `“${rows[0].title}”` : ui.plural(rows.length, noun));
+
+  // One page of a list. `from` and `where` are SQL written in this file; user input only travels in `params`.
+  async function loadList(def, req, { select, from, where = [], params = [], order }) {
+    const p = parseList(def, req.query);
+    const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const total = (await get(`SELECT COUNT(*)::int AS n FROM ${from} ${w}`, ...params)).n;
+    const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+    p.page = Math.min(p.page, pages);
+    const rows = await all(`SELECT ${select} FROM ${from} ${w} ORDER BY ${order || `${def.sorts[p.sort].col} ${p.dir === 'asc' ? 'ASC' : 'DESC'}`}, 1 LIMIT ? OFFSET ?`,
+      ...params, PER_PAGE, (p.page - 1) * PER_PAGE);
+    return {
+      def, params: p, total, pages, page: p.page, rows, first: (p.page - 1) * PER_PAGE + 1, filtered: isFiltered(p), keep: sortParams(def, p),
+      href: listHref(def, p, { page: p.page }), prevHref: listHref(def, p, { page: p.page - 1 }), nextHref: listHref(def, p, { page: p.page + 1 }),
+      clearHref: listHref(def, p, { q: '', filters: {} }),
+    };
+  }
 
   // multipart forms: parse, then check CSRF
   function withUpload(field, handler) {
@@ -62,33 +79,92 @@ module.exports = function mountAdmin(app, h) {
   }
 
   // ---------- overview ----------
-  app.get('/admin', (req, res) => view(res, 'overview', { section: 'Overview' }));
+  // newest joins, saves and ratings
+  const memberActivity = limit => all(`SELECT * FROM (
+      SELECT 'joined' AS kind, u.username, NULL AS title, NULL AS slug, u.created_at AS at FROM users u
+      UNION ALL SELECT 'saved', u.username, r.title, r.slug, f.created_at FROM favorites f JOIN users u ON u.id = f.user_id JOIN recipes r ON r.id = f.recipe_id
+      UNION ALL SELECT 'rated', u.username, r.title, r.slug, ra.created_at FROM ratings ra JOIN users u ON u.id = ra.user_id JOIN recipes r ON r.id = ra.recipe_id
+    ) x ORDER BY at DESC LIMIT ?`, limit);
 
-  // ---------- members & engagement ----------
+  app.get('/admin', async (req, res) => {
+    const { counts } = res.locals;
+    const f = await get(`SELECT
+      (SELECT COUNT(*)::int FROM recipes WHERE status = 'published' AND premium = 0) AS free,
+      (SELECT COUNT(*)::int FROM recipes WHERE status = 'published' AND premium = 1) AS premium,
+      (SELECT COUNT(*)::int FROM users) AS members,
+      (SELECT COUNT(*)::int FROM users WHERE created_at > now() - interval '7 days') AS "membersNew",
+      (SELECT COUNT(*)::int FROM subscribers) AS newsletter,
+      (SELECT COUNT(*)::int FROM subscribers WHERE created_at > now() - interval '7 days') AS "newsletterNew",
+      (SELECT COUNT(*)::int FROM favorites WHERE created_at > now() - interval '7 days') AS saves,
+      (SELECT COUNT(*)::int FROM ratings WHERE created_at > now() - interval '7 days') AS ratings,
+      (SELECT COUNT(*)::int FROM recipes) AS "allRecipes",
+      (SELECT COUNT(*)::int FROM posts p WHERE NOT ${FAVES_WHERE}) AS posts,
+      (SELECT COUNT(*)::int FROM posts p WHERE ${FAVES_WHERE}) AS faves,
+      (SELECT COUNT(*)::int FROM categories) AS categories,
+      (SELECT COUNT(*)::int FROM blog_categories) AS "blogCategories"`);
+
+    const tasks = [];
+    if (counts.pending) {
+      const top = await all("SELECT title FROM recipes WHERE status = 'pending' ORDER BY created_at LIMIT 2");
+      const rest = counts.pending - top.length;
+      tasks.push({ icon: 'inbox', title: `${ui.plural(counts.pending, 'recipe')} to review`, detail: top.map(r => r.title).join(', ') + (rest > 0 ? ` and ${rest} more` : ''), href: '/admin/review', action: 'Review recipes' });
+    }
+    if (counts.comments) {
+      const c = await get("SELECT c.display_name, p.title FROM post_comments c JOIN posts p ON p.id = c.post_id WHERE c.status = 'pending' ORDER BY c.created_at LIMIT 1");
+      tasks.push({ icon: 'chat', title: `${ui.plural(counts.comments, 'comment')} to approve`, detail: c ? `${counts.comments > 1 ? 'Oldest: ' : ''}${c.display_name} on “${c.title}”` : '', href: '/admin/comments', action: 'Review comments' });
+    }
+    if (counts.unread) {
+      const m = await get('SELECT name FROM messages WHERE read_at IS NULL ORDER BY created_at DESC LIMIT 1');
+      tasks.push({ icon: 'letter', title: ui.plural(counts.unread, 'unread message'), detail: m ? `${counts.unread > 1 ? 'Newest from ' : 'From '}${m.name}` : '', href: '/admin/messages?state=unread', action: 'Read messages' });
+    }
+    const content = (await all(`SELECT * FROM (
+        SELECT 'Recipe' AS type, id, slug, title, status, updated_at AS at, created_at FROM recipes
+        UNION ALL SELECT CASE WHEN ${FAVES_WHERE} THEN 'Fave' ELSE 'Blog post' END, id, slug, title, status, updated_at, created_at FROM posts p
+      ) x ORDER BY at DESC LIMIT 8`)).map(c => ({
+      ...c, href: c.type === 'Recipe' ? `/recipes/${c.slug}/edit` : `/admin/posts/${c.id}/edit${c.type === 'Fave' ? '?from=faves' : ''}`,
+      status: c.type !== 'Recipe' && isScheduled(c) ? 'scheduled' : c.status,
+    }));
+    const library = [
+      [f.allRecipes, 'recipe', '/admin/recipes'], [f.posts, 'blog post', '/admin/posts'], [f.faves, 'fave', '/admin/our-faves'],
+      [f.categories, 'recipe category', '/admin/categories', 'recipe categories'], [f.blogCategories, 'blog category', '/admin/blog-categories', 'blog categories'],
+      [(await allTagCounts()).length, 'tag', '/admin/tags'],
+    ];
+    view(res, 'overview', { section: 'Overview', f, tasks, content, library, activity: await memberActivity(8) });
+  });
+
+  // ---------- members ----------
   app.get('/admin/members', async (req, res) => {
-    const s = await get(`SELECT
-      (SELECT COUNT(*)::int FROM users) AS "membersTotal",
-      (SELECT COUNT(*)::int FROM users WHERE created_at > now() - interval '7 days') AS "joined7",
-      (SELECT COUNT(*)::int FROM users WHERE created_at > now() - interval '28 days') AS "joined28",
-      (SELECT COUNT(DISTINCT user_id)::int FROM (SELECT user_id FROM favorites WHERE created_at > now() - interval '7 days'
-         UNION ALL SELECT user_id FROM ratings WHERE created_at > now() - interval '7 days') a) AS "active7",
-      (SELECT COUNT(DISTINCT user_id)::int FROM (SELECT user_id FROM favorites WHERE created_at > now() - interval '28 days'
-         UNION ALL SELECT user_id FROM ratings WHERE created_at > now() - interval '28 days') a) AS "active28",
-      (SELECT COUNT(*)::int FROM favorites WHERE created_at > now() - interval '7 days') AS "saves7",
-      (SELECT COUNT(*)::int FROM ratings WHERE created_at > now() - interval '7 days') AS "made7",
-      (SELECT COUNT(DISTINCT user_id)::int FROM favorites WHERE created_at > now() - interval '7 days') AS "savers7",
-      (SELECT COUNT(DISTINCT user_id)::int FROM ratings WHERE created_at > now() - interval '7 days') AS "makers7",
-      (SELECT COUNT(DISTINCT user_id)::int FROM favorites WHERE created_at > now() - interval '28 days') AS "savers28",
-      (SELECT COUNT(DISTINCT user_id)::int FROM ratings WHERE created_at > now() - interval '28 days') AS "makers28",
-      (SELECT COUNT(*)::int FROM subscribers) AS "newsletterTotal",
-      (SELECT COUNT(*)::int FROM subscribers WHERE created_at > now() - interval '7 days') AS "newsletter7"`);
-    const recentMembers = await all('SELECT id, username, created_at FROM users ORDER BY created_at DESC LIMIT 10');
-    const activity = await all(`SELECT * FROM (
-        SELECT 'saved' AS kind, u.username, r.title, r.slug, f.created_at AS at FROM favorites f JOIN users u ON u.id = f.user_id JOIN recipes r ON r.id = f.recipe_id
-        UNION ALL
-        SELECT 'made' AS kind, u.username, r.title, r.slug, ra.created_at AS at FROM ratings ra JOIN users u ON u.id = ra.user_id JOIN recipes r ON r.id = ra.recipe_id
-      ) x ORDER BY at DESC LIMIT 15`);
-    view(res, 'members', { section: 'Members', s, recentMembers, activity });
+    const { q } = parseList(LISTS.members, req.query);
+    const admin = res.locals.isAdminRole; // only admins see and search email addresses
+    const list = await loadList(LISTS.members, req, {
+      select: `u.id, u.username, u.role, u.created_at${admin ? ', u.email' : ''}`, from: 'users u',
+      ...(q ? { where: [admin ? '(u.username ILIKE ? OR u.email ILIKE ?)' : 'u.username ILIKE ?'], params: admin ? [contains(q), contains(q)] : [contains(q)] } : {}),
+    });
+    const span = days => `created_at > now() - interval '${days} days'`;
+    const e = {};
+    for (const d of [7, 28]) {
+      e[d] = await get(`SELECT
+        (SELECT COUNT(DISTINCT user_id)::int FROM (SELECT user_id FROM favorites WHERE ${span(d)} UNION ALL SELECT user_id FROM ratings WHERE ${span(d)}) a) AS active,
+        (SELECT COUNT(DISTINCT user_id)::int FROM favorites WHERE ${span(d)}) AS savers,
+        (SELECT COUNT(DISTINCT user_id)::int FROM ratings WHERE ${span(d)}) AS raters,
+        (SELECT COUNT(*)::int FROM favorites WHERE ${span(d)}) AS saves,
+        (SELECT COUNT(*)::int FROM ratings WHERE ${span(d)}) AS ratings,
+        (SELECT COUNT(*)::int FROM users WHERE ${span(d)}) AS joined,
+        (SELECT COUNT(*)::int FROM subscribers WHERE ${span(d)}) AS newsletter`);
+    }
+    const engagement = [['Active members', 'active'], ['Members who saved a recipe', 'savers'], ['Members who rated a recipe', 'raters'], ['Recipe saves', 'saves'],
+      ['Ratings', 'ratings'], ['New members', 'joined'], ['Newsletter signups', 'newsletter']].map(([label, k]) => [label, e[7][k], e[28][k]]);
+    view(res, 'members', { section: 'Members', list, engagement, activity: await memberActivity(12) });
+  });
+  // Editors and admins must be changed to member first, so nobody loses a staff account by accident.
+  app.post('/admin/members/remove', requireAdminRole, async (req, res) => {
+    const { ids } = chosen(req);
+    const back = backTo(req, '/admin/members');
+    if (!ids.length) { flash(req, 'err', 'Select at least one member.'); return res.redirect(back); }
+    const gone = await run(`DELETE FROM users WHERE role = 'member' AND id <> ? AND id IN (${ids.map(() => '?').join(',')}) RETURNING username`, req.user.id, ...ids);
+    if (gone.length < ids.length) flash(req, 'err', `Removed ${gone.length} of ${ids.length}. Editors and admins have to be changed to member first.`);
+    else flash(req, 'ok', `Removed ${gone.length === 1 ? gone[0].username : ui.plural(gone.length, 'member')}.`);
+    res.redirect(back);
   });
 
   // ---------- homepage promo ----------
@@ -128,43 +204,41 @@ module.exports = function mountAdmin(app, h) {
 
   // ---------- recipes ----------
   app.get('/admin/recipes', async (req, res) => {
-    const status = RECIPE_STATUSES.includes(req.query.status) ? req.query.status : '';
-    const q = String(req.query.q || '').trim().slice(0, 80);
+    const { q, filters } = parseList(LISTS.recipes, req.query);
     const where = [], params = [];
-    if (status) { where.push('r.status = ?'); params.push(status); }
-    if (q) { where.push('r.title ILIKE ?'); params.push(`%${q.replace(/[\\%_]/g, '\\$&')}%`); }
-    const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
-    const total = (await get(`SELECT COUNT(*)::int AS n FROM recipes r ${w}`, ...params)).n;
-    const page = Math.min(pageOf(req), Math.max(1, Math.ceil(total / PAGE_SIZE)));
-    const recipes = (await all(`SELECT r.*, u.username AS author FROM recipes r LEFT JOIN users u ON u.id = r.author_id ${w}
-      ORDER BY CASE r.status WHEN 'pending' THEN 0 WHEN 'draft' THEN 1 ELSE 2 END, r.updated_at DESC LIMIT ? OFFSET ?`,
-      ...params, PAGE_SIZE, (page - 1) * PAGE_SIZE)).map(hydrateRecipe);
-    const split = await get("SELECT COUNT(*) FILTER (WHERE premium = 1)::int AS premium, COUNT(*) FILTER (WHERE premium = 0)::int AS free FROM recipes WHERE status = 'published'");
-    view(res, 'recipes', { section: 'Recipes', recipes, total, page, pages: Math.ceil(total / PAGE_SIZE), status, q, split });
+    if (filters.status) { where.push('r.status = ?'); params.push(filters.status); }
+    if (filters.plan) { where.push('r.premium = ?'); params.push(filters.plan === 'members' ? 1 : 0); }
+    if (q) { where.push('r.title ILIKE ?'); params.push(contains(q)); }
+    const list = await loadList(LISTS.recipes, req, { select: 'r.id, r.slug, r.title, r.status, r.premium, r.image, r.updated_at', from: 'recipes r', where, params });
+    view(res, 'recipes', { section: 'Recipes', list });
   });
 
   app.post('/admin/recipes/bulk', async (req, res) => {
-    const ids = intIds(req.body.ids);
-    const action = String(req.body.action || '');
-    if (!ids.length) { flash(req, 'err', 'Select at least one recipe.'); return res.redirect('/admin/recipes'); }
-    const list = ids.map(() => '?').join(',');
-    let msg = '';
+    const { action, ids } = chosen(req);
+    const back = backTo(req, '/admin/recipes');
+    const done = (type, text) => { flash(req, type, text); res.redirect(back); };
+    if (!ids.length) return done('err', 'Select at least one recipe.');
+    const marks = ids.map(() => '?').join(',');
     if (action.startsWith('status:') && RECIPE_STATUSES.includes(action.slice(7))) {
-      await run(`UPDATE recipes SET status = ?, updated_at = now() WHERE id IN (${list})`, action.slice(7), ...ids);
-      msg = `Set ${ids.length} to ${action.slice(7)}.`;
-    } else if (action === 'premium' || action === 'free') {
-      await run(`UPDATE recipes SET premium = ?, updated_at = now() WHERE id IN (${list})`, action === 'premium' ? 1 : 0, ...ids);
-      msg = `Made ${ids.length} ${action === 'premium' ? 'members-only' : 'free'}.`;
-    } else if (action === 'clone') {
-      for (const id of ids) await cloneRecipe(id);
-      msg = `Cloned ${ids.length} as drafts.`;
-    } else if (action === 'delete') {
-      if (req.user.role !== 'admin') { flash(req, 'err', 'Only admins can delete.'); return res.redirect('/admin/recipes'); }
-      await run(`DELETE FROM recipes WHERE id IN (${list})`, ...ids);
-      msg = `Deleted ${ids.length}.`;
-    } else { flash(req, 'err', 'Pick an action.'); return res.redirect('/admin/recipes'); }
-    flash(req, 'ok', msg);
-    res.redirect(String(req.body.back || '').startsWith('/admin/') ? req.body.back : '/admin/recipes');
+      const rows = await run(`UPDATE recipes SET status = ?, updated_at = now() WHERE id IN (${marks}) RETURNING title`, action.slice(7), ...ids);
+      return done('ok', `${named(rows, 'recipe')} set to ${action.slice(7)}.`);
+    }
+    if (action === 'premium' || action === 'free') {
+      const rows = await run(`UPDATE recipes SET premium = ?, updated_at = now() WHERE id IN (${marks}) RETURNING title`, action === 'premium' ? 1 : 0, ...ids);
+      return done('ok', `${named(rows, 'recipe')} set to ${action === 'premium' ? 'members only' : 'free'}.`);
+    }
+    if (action === 'clone') {
+      let slug = null;
+      for (const id of ids) slug = (await cloneRecipe(id)) || slug;
+      if (ids.length === 1 && slug) { flash(req, 'ok', 'Copied as a draft. You’re editing the copy.'); return res.redirect(`/recipes/${slug}/edit`); }
+      return done('ok', `Copied ${ui.plural(ids.length, 'recipe')} as drafts.`);
+    }
+    if (action === 'delete') {
+      if (req.user.role !== 'admin') return done('err', 'Only admins can delete.');
+      const rows = await run(`DELETE FROM recipes WHERE id IN (${marks}) RETURNING title`, ...ids);
+      return done('ok', `Deleted ${named(rows, 'recipe')}.`);
+    }
+    done('err', 'Pick an action.');
   });
 
   async function cloneRecipe(id) {
@@ -175,6 +249,7 @@ module.exports = function mountAdmin(app, h) {
       ingredients, steps, equipment, gallery, notes, adapted_from, adapted_url, cuisine, image, premium, status, author_id)
       SELECT ?, title || ' (copy)', description, category, extra_categories, tags, best_apple, difficulty, serves, prep_min, cook_min,
       ingredients, steps, equipment, gallery, notes, adapted_from, adapted_url, cuisine, image, premium, 'draft', author_id FROM recipes WHERE id = ?`, slug, id);
+    return slug;
   }
 
   // The recipe editor is the same form members use (with editor settings for staff).
@@ -183,7 +258,6 @@ module.exports = function mountAdmin(app, h) {
     if (!r) return notFound(res);
     res.redirect(`/recipes/${r.slug}/edit`);
   });
-  function intersectCats(v) { return (Array.isArray(v) ? v : v ? [v] : []).filter(c => CATEGORY_NAME[c]).slice(0, 5); }
 
   // ---------- review queue ----------
   app.get('/admin/review', async (req, res) => {
@@ -193,11 +267,14 @@ module.exports = function mountAdmin(app, h) {
   });
   app.post('/admin/review/:id', async (req, res) => {
     const id = parseInt(req.params.id, 10) || 0;
-    const action = req.body.action;
-    if (action === 'approve') await run("UPDATE recipes SET status = 'published', created_at = now(), updated_at = now() WHERE id = ?", id);
-    else if (action === 'approve-premium') await run("UPDATE recipes SET status = 'published', premium = 1, created_at = now(), updated_at = now() WHERE id = ?", id);
-    else if (action === 'reject') await run("UPDATE recipes SET status = 'rejected', updated_at = now() WHERE id = ?", id);
-    flash(req, 'ok', action === 'reject' ? 'Recipe rejected.' : 'Recipe published.');
+    const sets = {
+      approve: ["status = 'published', created_at = now()", t => `Published “${t}”.`],
+      'approve-premium': ["status = 'published', premium = 1, created_at = now()", t => `Published “${t}” for members only.`],
+      reject: ["status = 'rejected'", t => `Rejected “${t}”.`],
+    }[req.body.action];
+    // only a recipe that is still waiting: a second click, or another editor, can't undo a decision
+    const [row] = sets ? await run(`UPDATE recipes SET ${sets[0]}, updated_at = now() WHERE id = ? AND status = 'pending' RETURNING title`, id) : [];
+    if (row) flash(req, 'ok', sets[1](row.title)); else flash(req, 'err', 'That recipe is no longer waiting for review.');
     res.redirect('/admin/review');
   });
 
@@ -208,12 +285,13 @@ module.exports = function mountAdmin(app, h) {
     view(res, 'categories', { section: 'Recipe categories', cats, kind: 'recipe', base: '/admin/categories' });
   });
   app.get('/admin/blog-categories', async (req, res) => {
-    const cats = await all(`SELECT c.*, (SELECT COUNT(*)::int FROM posts p WHERE p.category = c.slug) AS n FROM blog_categories c ORDER BY sort, name`);
+    const cats = await all(`SELECT c.*, (SELECT COUNT(*)::int FROM posts p WHERE p.category = c.slug
+      OR (',' || p.categories || ',') LIKE '%,' || c.slug || ',%') AS n, c.slug = 'our-faves' AS fixed FROM blog_categories c ORDER BY sort, name`);
     view(res, 'categories', { section: 'Blog categories', cats, kind: 'blog', base: '/admin/blog-categories' });
   });
   for (const [base, table, usage] of [
     ['/admin/categories', 'categories', "SELECT COUNT(*)::int AS n FROM recipes WHERE category = ? OR (',' || extra_categories || ',') LIKE ?"],
-    ['/admin/blog-categories', 'blog_categories', 'SELECT COUNT(*)::int AS n FROM posts WHERE category = ?'],
+    ['/admin/blog-categories', 'blog_categories', "SELECT COUNT(*)::int AS n FROM posts WHERE category = ? OR (',' || categories || ',') LIKE ?"],
   ]) {
     app.post(base, async (req, res) => {
       const name = String(req.body.name || '').trim().slice(0, 60);
@@ -228,7 +306,8 @@ module.exports = function mountAdmin(app, h) {
     app.post(`${base}/:slug`, async (req, res) => {
       const slug = String(req.params.slug);
       if (req.body.action === 'delete') {
-        const n = (table === 'categories' ? await get(usage, slug, `%,${slug},%`) : await get(usage, slug)).n;
+        const n = (await get(usage, slug, `%,${slug},%`)).n;
+        if (slug === 'our-faves' && table === 'blog_categories') { flash(req, 'err', 'The Our Faves page needs that category, so it can’t be deleted.'); return res.redirect(base); }
         if (n) { flash(req, 'err', `That category is used by ${n} item${n === 1 ? '' : 's'}. Move them first.`); return res.redirect(base); }
         await run(`DELETE FROM ${table} WHERE slug = ?`, slug);
         flash(req, 'ok', 'Category deleted.');
@@ -242,29 +321,40 @@ module.exports = function mountAdmin(app, h) {
     });
   }
 
-  // ---------- tags ----------
+  // ---------- tags (shared by recipes and blog posts) ----------
   async function allTagCounts() {
-    const counts = new Map();
-    for (const r of await all('SELECT tags FROM recipes')) splitList(r.tags).forEach(t => counts.set(t, (counts.get(t) || 0) + 1));
-    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    const tags = new Map();
+    for (const kind of ['recipes', 'posts']) {
+      for (const r of await all(`SELECT tags FROM ${kind} WHERE tags <> ''`)) {
+        for (const t of new Set(splitList(r.tags).map(x => x.toLowerCase()))) {
+          if (!tags.has(t)) tags.set(t, { name: t, recipes: 0, posts: 0 });
+          tags.get(t)[kind]++;
+        }
+      }
+    }
+    return [...tags.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
   app.get('/admin/tags', async (req, res) => view(res, 'tags', { section: 'Tags', tags: await allTagCounts() }));
   app.post('/admin/tags', async (req, res) => {
     const from = String(req.body.tag || '').trim().toLowerCase();
-    const to = req.body.action === 'delete' ? '' : String(req.body.to || '').trim().toLowerCase().slice(0, 30);
-    if (!from || (req.body.action !== 'delete' && !to)) { flash(req, 'err', 'Enter the new tag name.'); return res.redirect('/admin/tags'); }
-    const rows = await all("SELECT id, tags FROM recipes WHERE (',' || replace(tags, ', ', ',') || ',') LIKE ?", `%,${from},%`);
-    for (const r of rows) {
-      const next = [...new Set(splitList(r.tags).map(t => (t === from ? to : t)).filter(Boolean))].join(', ');
-      await run('UPDATE recipes SET tags = ? WHERE id = ?', next, r.id);
+    const removing = req.body.action === 'delete';
+    const to = removing ? '' : String(req.body.to || '').trim().toLowerCase().slice(0, 30);
+    if (!from || (!removing && !to)) { flash(req, 'err', 'Enter the new tag name.'); return res.redirect('/admin/tags'); }
+    if (!removing && !TAG_OK.test(to)) { flash(req, 'err', 'Tags can use letters, numbers, spaces or hyphens.'); return res.redirect('/admin/tags'); }
+    let n = 0;
+    for (const [kind, sep] of [['recipes', ', '], ['posts', ',']]) {
+      for (const r of await all(`SELECT id, tags FROM ${kind} WHERE tags <> ''`)) {
+        const had = splitList(r.tags);
+        if (!had.some(t => t.toLowerCase() === from)) continue;
+        await run(`UPDATE ${kind} SET tags = ? WHERE id = ?`, [...new Set(had.map(t => (t.toLowerCase() === from ? to : t)).filter(Boolean))].join(sep), r.id);
+        n++;
+      }
     }
-    flash(req, 'ok', to ? `Renamed “${from}” to “${to}” on ${rows.length} recipe${rows.length === 1 ? '' : 's'}.` : `Removed “${from}” from ${rows.length} recipe${rows.length === 1 ? '' : 's'}.`);
+    flash(req, 'ok', to ? `Renamed “${from}” to “${to}” in ${ui.plural(n, 'place')}.` : `Removed “${from}” from ${ui.plural(n, 'place')}.`);
     res.redirect('/admin/tags');
   });
 
-  // ---------- blog posts ----------
   // ---------- blog posts (works like the Totally Gone Bananas admin) ----------
-  const POSTS_PAGE = 10;
   const ET = 'America/New_York';
   // offset in minutes of US Eastern time at a given instant (e.g. -300 or -240)
   function etOffsetMin(date) {
@@ -296,11 +386,12 @@ module.exports = function mountAdmin(app, h) {
     set.delete('');
     return [...set].sort();
   }
-  async function postFormView(res, post, errors, back) {
+  async function postFormView(res, post, errors, back, savedSlug) {
     await loadCategories(true);
     const selectedCats = [...new Set([post.category, ...splitList(post.categories)].filter(Boolean))];
     const faves = back === '/admin/our-faves' || selectedCats.includes('our-faves');
     view(res, 'post-form', {
+      ...(faves ? { navPath: '/admin/our-faves' } : {}), scheduled: isScheduled(post), savedSlug: savedSlug || post.slug,
       section: faves ? 'Our Faves' : 'Blog', post, errors: errors || [], back: faves ? '/admin/our-faves' : '/admin/posts', faves,
       selectedCats, tagChoices: await postTagChoices(post), selectedTags: splitList(post.tags).map(normTag),
       bodyHtml: h.renderPostBody(post.body || ''),
@@ -312,41 +403,35 @@ module.exports = function mountAdmin(app, h) {
 
   // Our Faves are blog posts in the "Our Faves" blog category (works like Totally Gone Bananas' /admin/our-faves)
   const FAVES_CATEGORY = 'our-faves';
-  const FAVES_WHERE = `(category = '${FAVES_CATEGORY}' OR (',' || categories || ',') LIKE '%,${FAVES_CATEGORY},%')`;
-  const LISTS = ['/admin/posts', '/admin/our-faves'];
+  const FAVES_WHERE = `(p.category = '${FAVES_CATEGORY}' OR (',' || p.categories || ',') LIKE '%,${FAVES_CATEGORY},%')`;
+  const isScheduled = p => p.status === 'published' && new Date(p.created_at).getTime() > Date.now();
+  const POST_LISTS = ['/admin/posts', '/admin/our-faves'];
   // which post list to go back to: an explicit form field, else the page the request came from
   const listFor = req => {
-    const b = String((req.body && req.body.back) || '');
-    if (LISTS.includes(b)) return b;
+    const b = String((req.body && req.body.back) || '').split('?')[0];
+    if (POST_LISTS.includes(b)) return b;
     return /\/admin\/our-faves/.test(req.get('referer') || '') ? '/admin/our-faves' : '/admin/posts';
   };
   const fromFaves = list => (list === '/admin/our-faves' ? '?from=faves' : '');
 
-  async function postList(req, res, where, locals) {
-    const w = where ? `WHERE ${where}` : '';
-    const total = (await get(`SELECT COUNT(*)::int AS n FROM posts ${w}`)).n;
-    const pages = Math.max(1, Math.ceil(total / POSTS_PAGE));
-    const page = Math.min(pageOf(req), pages);
-    const posts = await all(`SELECT * FROM posts ${w} ORDER BY CASE status WHEN 'draft' THEN 0 ELSE 1 END, created_at DESC LIMIT ? OFFSET ?`,
-      POSTS_PAGE, (page - 1) * POSTS_PAGE);
-    const now = Date.now();
-    posts.forEach(p => {
-      p.scheduled = p.status === 'published' && new Date(p.created_at).getTime() > now;
-      p.detail = p.status === 'published' ? `${p.scheduled ? 'scheduled' : 'published'} ${fmtDate(p.created_at)}` : `updated ${fmtDate(p.updated_at)}`;
-    });
-    view(res, 'posts', { posts, total, page, pages, ...locals });
+  async function postList(req, res, def, only, locals) {
+    const { q, filters } = parseList(def, req.query);
+    const where = [only], params = [];
+    if (filters.status) { where.push('p.status = ?'); params.push(filters.status); }
+    if (q) { where.push('p.title ILIKE ?'); params.push(contains(q)); }
+    const list = await loadList(def, req, { select: 'p.id, p.slug, p.title, p.status, p.cover, p.created_at, p.updated_at', from: 'posts p', where, params });
+    list.rows.forEach(p => { p.scheduled = isScheduled(p); });
+    view(res, 'posts', { list, ...locals });
   }
 
   // the Blog list leaves out Our Faves posts; they're managed under Our Faves
-  app.get('/admin/posts', (req, res) => postList(req, res, `NOT ${FAVES_WHERE}`, {
-    section: 'Blog', listBase: '/admin/posts', heading: 'Blog posts',
-    intro: 'Write updates, stories and tips. Published posts appear on /blog. Posts in the Our Faves category are listed under Our Faves instead.',
-    newHref: '/admin/posts/new', newLabel: 'New post', emptyText: 'No posts yet.', emptyCta: 'Write the first one'
+  app.get('/admin/posts', (req, res) => postList(req, res, LISTS.posts, `NOT ${FAVES_WHERE}`, {
+    section: 'Blog', faves: false, intro: 'Stories, updates and tips on /blog. Posts in the Our Faves category are listed under Our Faves.',
+    newHref: '/admin/posts/new', newLabel: 'New post', blank: ['pen', 'No posts yet', 'Write the first one and it will show up here.']
   }));
-  app.get('/admin/our-faves', (req, res) => postList(req, res, FAVES_WHERE, {
-    section: 'Our Faves', listBase: '/admin/our-faves', heading: 'Our Faves',
-    intro: 'Hand-picked favorites that appear on /our-faves.',
-    newHref: '/admin/our-faves/new', newLabel: 'New fave', emptyText: 'No favorites yet.', emptyCta: 'Add the first one'
+  app.get('/admin/our-faves', (req, res) => postList(req, res, LISTS.faves, FAVES_WHERE, {
+    section: 'Our Faves', faves: true, intro: 'Hand-picked favorites that appear on /our-faves.',
+    newHref: '/admin/our-faves/new', newLabel: 'New fave', blank: ['heart', 'No faves yet', 'Add the first one and it will show up here.']
   }));
   const fmtDate = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: ET });
 
@@ -426,7 +511,7 @@ module.exports = function mountAdmin(app, h) {
       category: cats[0] || '', categories: cats.join(','), tags: tags.join(','), head_json: headJson, cover, slug,
       created_at: when || (existing && existing.created_at) || new Date()
     };
-    if (errors.length) return postFormView(res.status(400), { ...draft, slug: String(b.slug || '') }, [...new Set(errors)], listFor(req));
+    if (errors.length) return postFormView(res.status(400), { ...draft, slug: String(b.slug || '') }, [...new Set(errors)], listFor(req), existing && existing.slug);
 
     if (!existing || slug !== existing.slug) {
       const clash = await get('SELECT id FROM posts WHERE slug = ?', slug);
@@ -472,45 +557,29 @@ module.exports = function mountAdmin(app, h) {
 
   app.post('/admin/posts', withUpload('cover', (req, res) => savePost(req, res, null)));
   app.post('/admin/posts/bulk', async (req, res) => {
-    const ids = intIds(req.body.ids);
-    const action = String(req.body.action || '');
+    const { action, ids } = chosen(req);
     const list = listFor(req);
-    const ref = req.get('referer') || '';
-    const back = ref.includes(list) ? ref : list; // keeps the page number
-    if (!ids.length) { flash(req, 'err', 'Select at least one post.'); return res.redirect(back); }
+    const back = backTo(req, list);
+    const done = (type, text) => { flash(req, type, text); res.redirect(back); };
+    if (!ids.length) return done('err', 'Select at least one post.');
     const marks = ids.map(() => '?').join(',');
-    if (action === 'edit') {
-      if (ids.length !== 1) { flash(req, 'err', 'Select exactly one post to edit.'); return res.redirect(back); }
-      return res.redirect(`/admin/posts/${ids[0]}/edit${fromFaves(list)}`);
-    }
     if (action.startsWith('status:') && POST_STATUSES.includes(action.slice(7))) {
-      await run(`UPDATE posts SET status = ?, updated_at = now() WHERE id IN (${marks})`, action.slice(7), ...ids);
-      flash(req, 'ok', `Set ${ids.length} post${ids.length === 1 ? '' : 's'} to ${action.slice(7)}.`);
-      return res.redirect(back);
+      const rows = await run(`UPDATE posts SET status = ?, updated_at = now() WHERE id IN (${marks}) RETURNING title`, action.slice(7), ...ids);
+      return done('ok', `${named(rows, 'post')} set to ${action.slice(7)}.`);
     }
     if (action === 'clone') {
       if (!adminOnly(req, res)) return;
       let last = null;
-      for (const id of ids) last = await clonePost(id);
-      if (ids.length === 1 && last) { flash(req, 'ok', 'Cloned as a draft.'); return res.redirect(`/admin/posts/${last}/edit${fromFaves(list)}`); }
-      flash(req, 'ok', `Cloned ${ids.length} posts as drafts.`);
-      return res.redirect(list);
+      for (const id of ids) last = (await clonePost(id)) || last;
+      if (ids.length === 1 && last) { flash(req, 'ok', 'Copied as a draft. You’re editing the copy.'); return res.redirect(`/admin/posts/${last}/edit${fromFaves(list)}`); }
+      return done('ok', `Copied ${ui.plural(ids.length, 'post')} as drafts.`);
     }
     if (action === 'delete') {
       if (!adminOnly(req, res)) return;
-      await run(`DELETE FROM posts WHERE id IN (${marks})`, ...ids);
-      flash(req, 'ok', `Deleted ${ids.length} post${ids.length === 1 ? '' : 's'}.`);
-      return res.redirect(list);
+      const rows = await run(`DELETE FROM posts WHERE id IN (${marks}) RETURNING title`, ...ids);
+      return done('ok', `Deleted ${named(rows, 'post')}.`);
     }
-    flash(req, 'err', 'Pick an action.');
-    res.redirect(back);
-  });
-  app.post('/admin/posts/:id/clone', async (req, res) => {
-    if (!adminOnly(req, res)) return;
-    const id = await clonePost(parseInt(req.params.id, 10) || 0);
-    if (!id) return notFound(res);
-    flash(req, 'ok', 'Cloned as a draft.');
-    res.redirect(`/admin/posts/${id}/edit${fromFaves(listFor(req))}`);
+    done('err', 'Pick an action.');
   });
   app.post('/admin/posts/:id/delete', async (req, res) => {
     if (!adminOnly(req, res)) return;
@@ -529,16 +598,21 @@ module.exports = function mountAdmin(app, h) {
 
   // ---------- ratings & tips (the site's comments) ----------
   app.get('/admin/tips', async (req, res) => {
-    const tips = await all(`SELECT ra.*, u.username, r.title, r.slug FROM ratings ra JOIN users u ON u.id = ra.user_id
-      JOIN recipes r ON r.id = ra.recipe_id ORDER BY ra.created_at DESC LIMIT 200`);
-    view(res, 'tips', { section: 'Ratings & tips', tips });
+    const { q, filters } = parseList(LISTS.tips, req.query);
+    const where = [], params = [];
+    if (filters.tip) where.push("ra.tip <> ''");
+    if (q) { where.push('(u.username ILIKE ? OR r.title ILIKE ? OR ra.tip ILIKE ?)'); params.push(contains(q), contains(q), contains(q)); }
+    const list = await loadList(LISTS.tips, req, {
+      select: 'ra.recipe_id, ra.user_id, ra.stars, ra.tip, ra.created_at, u.username, r.title, r.slug',
+      from: 'ratings ra JOIN users u ON u.id = ra.user_id JOIN recipes r ON r.id = ra.recipe_id', where, params });
+    view(res, 'tips', { section: 'Ratings & tips', list });
   });
   app.post('/admin/tips/delete', async (req, res) => {
     const u = parseInt(req.body.user_id, 10) || 0, r = parseInt(req.body.recipe_id, 10) || 0;
     if (req.body.only === 'tip') await run("UPDATE ratings SET tip = '' WHERE user_id = ? AND recipe_id = ?", u, r);
     else await run('DELETE FROM ratings WHERE user_id = ? AND recipe_id = ?', u, r);
-    flash(req, 'ok', req.body.only === 'tip' ? 'Tip removed; the rating stays.' : 'Rating deleted.');
-    res.redirect('/admin/tips');
+    flash(req, 'ok', req.body.only === 'tip' ? 'Tip removed. The rating stays.' : 'Rating deleted.');
+    res.redirect(backTo(req, '/admin/tips'));
   });
 
   // ---------- analytics (Google Analytics 4) ----------
@@ -571,13 +645,14 @@ module.exports = function mountAdmin(app, h) {
     if (configured) {
       try { dashboard = await ga.fetchDashboard(range); } catch (e) { error = (e && e.message) || 'Could not load Google Analytics data'; }
     }
-    view(res, 'analytics', { section: 'Analytics', range, presets: GA_PRESETS, today: isoDay(new Date()), configured, dashboard, error });
+    view(res, 'analytics', { section: 'Analytics', reload: req.originalUrl, range, presets: GA_PRESETS, today: isoDay(new Date()), configured, dashboard, error });
   });
 
   // ---------- newsletter ----------
   app.get('/admin/newsletter', async (req, res) => {
-    const rows = await all('SELECT * FROM subscribers ORDER BY created_at DESC LIMIT 500');
-    view(res, 'newsletter', { section: 'Newsletter', rows });
+    const { q } = parseList(LISTS.newsletter, req.query);
+    const list = await loadList(LISTS.newsletter, req, { select: 's.email, s.source, s.created_at', from: 'subscribers s', ...(q ? { where: ['s.email ILIKE ?'], params: [contains(q)] } : {}) });
+    view(res, 'newsletter', { section: 'Newsletter', list });
   });
   app.get('/admin/newsletter.csv', async (req, res) => {
     const rows = await all('SELECT email, source, created_at FROM subscribers ORDER BY created_at');
@@ -588,20 +663,24 @@ module.exports = function mountAdmin(app, h) {
   app.post('/admin/newsletter/delete', async (req, res) => {
     await run('DELETE FROM subscribers WHERE email = ?', String(req.body.email || '').toLowerCase());
     flash(req, 'ok', 'Removed from the list.');
-    res.redirect('/admin/newsletter');
+    res.redirect(backTo(req, '/admin/newsletter'));
   });
 
   // ---------- contact messages ----------
   app.get('/admin/messages', async (req, res) => {
-    const messages = await all('SELECT * FROM messages ORDER BY (read_at IS NULL) DESC, created_at DESC LIMIT 200');
-    view(res, 'messages', { section: 'Messages', messages });
+    const { q, filters } = parseList(LISTS.messages, req.query);
+    const where = [], params = [];
+    if (filters.state) where.push(`m.read_at IS ${filters.state === 'unread' ? '' : 'NOT '}NULL`);
+    if (q) { where.push('(m.name ILIKE ? OR m.email ILIKE ? OR m.body ILIKE ?)'); params.push(contains(q), contains(q), contains(q)); }
+    const list = await loadList(LISTS.messages, req, { select: 'm.id, m.name, m.email, m.body, m.created_at, m.read_at', from: 'messages m', where, params, order: '(m.read_at IS NULL) DESC, m.created_at DESC' });
+    view(res, 'messages', { section: 'Messages', list });
   });
   app.post('/admin/messages/:id', async (req, res) => {
     const id = parseInt(req.params.id, 10) || 0;
-    if (req.body.action === 'delete') await run('DELETE FROM messages WHERE id = ?', id);
+    if (req.body.action === 'delete') { await run('DELETE FROM messages WHERE id = ?', id); flash(req, 'ok', 'Message deleted.'); }
     else if (req.body.action === 'unread') await run('UPDATE messages SET read_at = NULL WHERE id = ?', id);
     else await run('UPDATE messages SET read_at = now() WHERE id = ?', id);
-    res.redirect('/admin/messages');
+    res.redirect(backTo(req, '/admin/messages'));
   });
 
   // ---------- blog comments: approve or deny before they appear ----------
@@ -615,7 +694,7 @@ module.exports = function mountAdmin(app, h) {
   app.post('/admin/comments/:id', async (req, res) => {
     const id = parseInt(req.params.id, 10) || 0;
     const a = req.body.action;
-    if (a === 'delete') await run('DELETE FROM post_comments WHERE id = ?', id);
+    if (a === 'delete') { await run('DELETE FROM post_comments WHERE id = ?', id); flash(req, 'ok', 'Comment deleted.'); }
     else if (a === 'approve' || a === 'deny') {
       await run('UPDATE post_comments SET status = ?, reviewed_at = now() WHERE id = ?', a === 'approve' ? 'approved' : 'denied', id);
       flash(req, 'ok', a === 'approve' ? 'Comment approved. It’s live on the post.' : 'Comment denied.');
@@ -625,23 +704,24 @@ module.exports = function mountAdmin(app, h) {
 
   // ---------- users & roles (admins only) ----------
   app.get('/admin/users', requireAdminRole, async (req, res) => {
-    const q = String(req.query.q || '').trim().slice(0, 80);
-    const users = q
-      ? await all('SELECT id, email, username, role, created_at FROM users WHERE username ILIKE ? OR email ILIKE ? ORDER BY created_at DESC LIMIT 200', `%${q}%`, `%${q}%`)
-      : await all('SELECT id, email, username, role, created_at FROM users ORDER BY created_at DESC LIMIT 200');
-    view(res, 'users', { section: 'Users', users, q });
+    const { q, filters } = parseList(LISTS.users, req.query);
+    const where = [], params = [];
+    if (filters.role) { where.push('u.role = ?'); params.push(filters.role); }
+    if (q) { where.push('(u.username ILIKE ? OR u.email ILIKE ?)'); params.push(contains(q), contains(q)); }
+    const list = await loadList(LISTS.users, req, { select: 'u.id, u.email, u.username, u.role, u.created_at', from: 'users u', where, params });
+    view(res, 'users', { section: 'Users & roles', list });
   });
   app.post('/admin/users/:id', requireAdminRole, async (req, res) => {
     const id = parseInt(req.params.id, 10) || 0;
-    if (id === req.user.id) { flash(req, 'err', 'You can’t change your own role.'); return res.redirect('/admin/users'); }
-    if (req.body.action === 'delete') {
-      await run('DELETE FROM users WHERE id = ?', id);
-      flash(req, 'ok', 'Member removed.');
-    } else {
-      const role = ['member', 'editor', 'admin'].includes(req.body.role) ? req.body.role : 'member';
-      await run('UPDATE users SET role = ?, is_admin = ? WHERE id = ?', role, role === 'admin' ? 1 : 0, id);
-      flash(req, 'ok', 'Role updated.');
-    }
-    res.redirect('/admin/users');
+    const back = backTo(req, '/admin/users');
+    const { role } = req.body;
+    if (id === req.user.id) { flash(req, 'err', 'You can’t change your own role.'); return res.redirect(back); }
+    if (!['member', 'editor', 'admin'].includes(role)) { flash(req, 'err', 'Pick a role.'); return res.redirect(back); }
+    const [u] = await run('UPDATE users SET role = ?, is_admin = ? WHERE id = ? RETURNING username', role, role === 'admin' ? 1 : 0, id);
+    if (u) flash(req, 'ok', `${u.username} is now ${role === 'member' ? 'a' : 'an'} ${role}.`); else flash(req, 'err', 'That user no longer exists.');
+    res.redirect(back);
   });
+
+  // anything else under /admin
+  app.get('/admin/*splat', (req, res) => notFound(res));
 };

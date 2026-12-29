@@ -1,17 +1,22 @@
 <%- include('_top') %>
-<div class="admin-sec-head"><div><h2>Tags</h2><p class="muted">Tags come from recipes. Rename one to fix a typo or merge two tags (rename “gluten-free” to “gluten free”), or remove it from every recipe.</p></div></div>
-<% if (!tags.length) { %><div class="empty">No tags yet.</div><% } %>
-<ul class="admin-list">
-  <% tags.forEach(function(t){ %>
-    <li>
-      <form method="post" action="/admin/tags" class="admin-inline-form">
-        <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="tag" value="<%= t[0] %>">
-        <a href="/recipes?tag=<%= encodeURIComponent(t[0]) %>"><b>#<%= t[0] %></b></a><span class="muted small"><%= t[1] %> recipe<%= t[1] === 1 ? '' : 's' %></span>
-        <label class="sr" for="t-<%= t[0] %>">Rename to</label><input id="t-<%= t[0] %>" name="to" placeholder="Rename to…" maxlength="30">
-        <button class="btn btn-ghost" name="action" value="rename">Rename</button>
-        <button class="btn btn-ghost" name="action" value="delete" data-confirm="Remove #<%= t[0] %> from every recipe?" formnovalidate>Remove</button>
-      </form>
-    </li>
-  <% }) %>
-</ul>
+<header class="adm-page-head"><div><h1>Tags</h1><p>Tags come from recipes and blog posts. Rename one to fix a typo, or give it another tag’s name to merge the two.</p></div></header>
+<% if (!tags.length) { %><%- ui.empty('tag', 'No tags yet', 'Add tags while editing a recipe or a post.') %><% } else { %>
+<table class="adm-table is-simple adm-actions-wide" role="table">
+  <caption class="sr">Tags</caption>
+  <thead role="rowgroup"><tr role="row"><%- ui.th('name-edit', 'Tag') + ui.th('number', 'Recipes') + ui.th('number2', 'Posts') + ui.th('actions', 'Actions', { hide: true }) %></tr></thead>
+  <tbody role="rowgroup">
+    <% tags.forEach(function (t, i) { var id = 'tag-' + i, used = [t.recipes ? ui.plural(t.recipes, 'recipe') : '', t.posts ? ui.plural(t.posts, 'post') : ''].filter(Boolean).join(' and '); %>
+      <tr role="row">
+        <td role="cell" class="is-name-edit"><input class="adm-input" form="<%= id %>" name="to" value="<%= t.name %>" required maxlength="30" autocomplete="off" aria-label="Name of the tag <%= t.name %>"></td>
+        <td role="cell" class="is-number" data-label="Recipes"><%= ui.num(t.recipes) %></td>
+        <td role="cell" class="is-number2" data-label="Posts"><%= ui.num(t.posts) %></td>
+        <td role="cell" class="is-actions"><form id="<%= id %>" method="post" action="/admin/tags" class="adm-row-buttons" data-edit-row><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="tag" value="<%= t.name %>">
+          <%- ui.button({ label: 'Rename', small: true, type: 'submit', name: 'action', value: 'rename', 'data-save-row': true, 'aria-label': 'Rename ' + t.name }) %>
+          <%- ui.button({ label: 'Remove', small: true, variant: 'danger', type: 'submit', name: 'action', value: 'delete', formnovalidate: true, 'aria-label': 'Remove ' + t.name, 'data-confirm': 'It comes off ' + used + '. This can’t be undone.', 'data-confirm-title': 'Remove the tag “' + t.name + '”?', 'data-confirm-label': 'Remove tag' }) %>
+        </form></td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>
+<% } %>
 <%- include('_bottom') %>

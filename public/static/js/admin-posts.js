@@ -1,38 +1,13 @@
-// Admin → Blog: bulk bar on the list, and the post editor (mirrors the Totally Gone Bananas admin).
+// Admin → Blog: the post editor (mirrors the Totally Gone Bananas admin). Loads before admin.js, which adds window.admDialog.
 (function () {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-  // ---------- list: select rows, then Edit / Set status / Clone / Delete ----------
-  const bulk = $('[data-post-bulk]');
-  if (bulk) {
-    const boxes = () => $$('input[name="ids"]', bulk);
-    const all = $('[data-select-all]', bulk);
-    const count = $('[data-selected-count]', bulk);
-    const action = $('input[name="action"]', bulk);
-    const update = () => {
-      const n = boxes().filter(b => b.checked).length;
-      count.textContent = n ? `${n} selected` : count.dataset.emptyText;
-      all.checked = n > 0 && n === boxes().length;
-      all.indeterminate = n > 0 && n < boxes().length;
-      $$('[data-needs]', bulk).forEach(el => { el.disabled = el.dataset.needs === 'one' ? n !== 1 : n === 0; });
-      boxes().forEach(b => b.closest('.admin-post-row').classList.toggle('is-selected', b.checked));
-    };
-    all.addEventListener('change', () => { boxes().forEach(b => { b.checked = all.checked; }); update(); });
-    bulk.addEventListener('change', e => { if (e.target.name === 'ids') update(); });
-    const go = value => { action.value = value; bulk.submit(); };
-    $$('[data-bulk]', bulk).forEach(btn => btn.addEventListener('click', () => {
-      const n = boxes().filter(b => b.checked).length;
-      if (btn.dataset.bulk === 'delete' && !confirm(`Delete ${n} post${n === 1 ? '' : 's'} permanently? This can’t be undone.`)) return;
-      go(btn.dataset.bulk);
-    }));
-    $('[data-bulk-status]', bulk).addEventListener('change', e => { const v = e.target.value; e.target.value = ''; if (v) go('status:' + v); });
-    update();
-  }
-
   // ---------- editor ----------
   const form = $('[data-post-form]');
   if (!form) return;
+  const changed = () => form.dispatchEvent(new Event('change', { bubbles: true })); // for the unsaved-changes warning
+  $$('[data-count-for]', form).forEach(n => { const f = document.getElementById(n.dataset.countFor); f.addEventListener('input', () => { n.textContent = f.value.length; }); });
 
   // slug follows the title until edited by hand
   const slug = $('[data-slug]', form), title = $('[data-title]', form), slugPreview = $('[data-slug-preview]', form);
@@ -58,12 +33,14 @@
     if (existing) existing.checked = true;
     else {
       const label = document.createElement('label');
+      label.className = 'adm-choice';
       label.innerHTML = '<input type="checkbox" name="newCategories" checked> ';
       label.firstChild.value = name;
       label.append(name);
       catBox.append(label);
     }
     newCat.value = '';
+    changed();
   };
   $('[data-add-category]', form).addEventListener('click', addCategory);
   newCat.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addCategory(); } });
@@ -79,7 +56,7 @@
       const hit = $$('input[name="tags"]', tagBox).find(i => i.value === t);
       if (hit) { hit.checked = true; return; }
       const label = document.createElement('label');
-      label.className = 'tag-custom';
+      label.className = 'adm-choice';
       label.innerHTML = '<input type="checkbox" name="tags" checked> ';
       label.firstChild.value = t;
       label.append(t);
@@ -89,6 +66,7 @@
     tagErr.hidden = !bad.length;
     tagErr.textContent = bad.length ? `“${bad[0]}”: letters, numbers, spaces or hyphens only.` : '';
     countTags();
+    changed();
   };
   $('[data-add-tags]', form).addEventListener('click', addTags);
   custom.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addTags(); } });
@@ -102,7 +80,7 @@
   // They're held here, kept at the top of the saved HTML, and edited in Code view.
   let styleBlocks = '';
   const styleNote = document.createElement('p');
-  styleNote.className = 'hint wysiwyg-style-note';
+  styleNote.className = 'wysiwyg-style-note';
   styleNote.hidden = true;
   visual.parentNode.insertBefore(styleNote, visual);
   const pullStyles = el => {
@@ -144,22 +122,33 @@
   });
   const linkBtn = $('[data-link]', editor);
   linkBtn.addEventListener('mousedown', e => e.preventDefault());
-  linkBtn.addEventListener('click', () => {
+  // the dialog takes focus, so remember the selection and put it back before editing
+  const keepSelection = () => {
+    const sel = window.getSelection();
+    const range = sel.rangeCount && visual.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+    return () => { visual.focus(); if (range) { sel.removeAllRanges(); sel.addRange(range); } };
+  };
+  linkBtn.addEventListener('click', async () => {
     const sel = window.getSelection();
     const a = sel && sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement).closest('a');
-    const next = window.prompt('Link URL', a ? a.getAttribute('href') : 'https://');
-    if (next === null) return;
-    if (!next.trim()) { exec('unlink'); return; }
-    if (!/^(https?:\/\/|\/|mailto:|#)/i.test(next.trim())) { alert('Links must start with https://, http://, / or mailto:'); return; }
-    exec('createLink', next.trim());
+    const restore = keepSelection();
+    const answer = await window.admDialog({ title: 'Link', confirmLabel: 'Set link', fields: [{ label: 'Web address', value: a ? a.getAttribute('href') : 'https://',
+      check: v => (v && !/^(https?:\/\/|\/|mailto:|#)/i.test(v) ? 'Links must start with https://, http://, / or mailto:' : '') }] });
+    restore();
+    if (!answer) return;
+    if (answer[0]) exec('createLink', answer[0]); else exec('unlink');
   });
   const imgBtn = $('[data-image]', editor);
   imgBtn.addEventListener('mousedown', e => e.preventDefault());
-  imgBtn.addEventListener('click', () => {
-    const url = window.prompt('Image URL', 'https://');
-    if (!url || !/^(https?:\/\/|\/)/i.test(url.trim())) return;
-    const alt = window.prompt('Describe the image (alt text)', '') || '';
-    exec('insertHTML', `<figure><img src="${url.trim().replace(/"/g, '&quot;')}" alt="${alt.replace(/"/g, '&quot;')}"></figure><p><br></p>`);
+  imgBtn.addEventListener('click', async () => {
+    const restore = keepSelection();
+    const answer = await window.admDialog({ title: 'Insert an image', confirmLabel: 'Insert image', fields: [
+      { label: 'Image address', value: 'https://', check: v => (/^(https?:\/\/[^\s]+|\/[^\s]+)$/i.test(v) ? '' : 'Enter an address that starts with https:// or /') },
+      { label: 'What the image shows (alt text)', value: '' }] });
+    restore();
+    if (!answer) return;
+    const [url, alt] = answer.map(v => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'));
+    exec('insertHTML', `<figure><img src="${url}" alt="${alt}"></figure><p><br></p>`);
   });
   const refreshToolbar = () => {
     if (mode !== 'visual') return;
@@ -190,18 +179,15 @@
   const coverMode = $('[data-cover-mode]', form), upWrap = $('[data-cover-upload]', form), urlWrap = $('[data-cover-url]', form);
   const preview = $('[data-cover-preview]', form), previewImg = $('img', preview), removeCover = $('[data-remove-cover]', form), coverErr = $('[data-cover-err]', form);
   const urlInput = $('#post-cover-url', form), fileInput = $('#post-cover', form);
-  const showPreview = src => { previewImg.src = src; preview.hidden = false; removeCover.value = ''; };
+  const clearWrap = $('[data-clear-cover-wrap]', form), previewWrap = $('[data-cover-preview-wrap]', form);
+  const showPreview = src => { previewImg.src = src; preview.hidden = false; clearWrap.hidden = false; removeCover.value = ''; };
   $$('[data-cover-tab]', form).forEach(b => b.addEventListener('click', () => {
     const m = b.dataset.coverTab;
     coverMode.value = m;
     upWrap.hidden = m !== 'upload';
     urlWrap.hidden = m !== 'url';
-    $$('[data-cover-tab]', form).forEach(x => {
-      const on = x.dataset.coverTab === m;
-      x.setAttribute('aria-pressed', String(on));
-      x.classList.toggle('btn-red', on);
-      x.classList.toggle('btn-ghost', !on);
-    });
+    previewWrap.hidden = m !== 'url';
+    $$('[data-cover-tab]', form).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.coverTab === m)));
     coverErr.hidden = true;
   }));
   fileInput.addEventListener('change', () => {
@@ -222,7 +208,8 @@
   $('[data-cover-preview-btn]', form).addEventListener('click', applyUrl);
   urlInput.addEventListener('blur', applyUrl);
   $('[data-clear-cover]', form).addEventListener('click', () => {
-    preview.hidden = true; previewImg.removeAttribute('src'); removeCover.value = '1'; fileInput.value = ''; urlInput.value = '';
+    preview.hidden = true; clearWrap.hidden = true; previewImg.removeAttribute('src'); removeCover.value = '1'; fileInput.value = ''; urlInput.value = '';
+    changed();
   });
 
   // head JSON: read the file here and send its text
@@ -244,13 +231,12 @@
   });
   $('[data-clear-head-json]', form).addEventListener('click', () => {
     hj.value = ''; hjText.value = ''; hjRemove.value = '1'; hjWrap.hidden = true;
+    changed();
   });
 
   // before sending: copy the editor into the field and check the basics
   const clientErrors = $('[data-client-errors]', form);
   form.addEventListener('submit', e => {
-    const deleting = e.submitter && e.submitter.getAttribute('formaction');
-    if (deleting) return;
     syncToCode();
     if (mode === 'code') code.value = code.value.trim();
     const errs = [];
@@ -265,7 +251,8 @@
       $('ul', clientErrors).innerHTML = '';
       errs.forEach(m => { const li = document.createElement('li'); li.textContent = m; $('ul', clientErrors).append(li); });
       clientErrors.hidden = false;
-      clientErrors.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      clientErrors.focus();
+      clientErrors.scrollIntoView({ block: 'start' });
     }
   });
 })();
