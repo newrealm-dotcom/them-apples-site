@@ -19,7 +19,8 @@
     <% if (staff) { %><p class="blog-post-edit"><a class="btn btn-ghost btn-small" href="/admin/posts/<%= post.id %>/edit">Edit in admin</a></p><% } %>
   </header>
 
-  <div class="blog-hero">
+  <%# the wide desktop hero crops the photo: keep the series badge (bottom right) in frame %>
+  <div class="blog-hero"<%- /^hunt-for-red-delicious/.test(post.slug) ? ' data-focus="bottom"' : '' %>>
     <% if (post.cover) { %>
       <img src="<%= post.cover %>" alt="" width="1200" height="675" fetchpriority="high">
     <% } else { %>

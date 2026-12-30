@@ -232,6 +232,18 @@ html[data-theme="dark"] .adm {
 .adm-page-head p { color: var(--a-muted); }
 .adm-page-actions { display: flex; gap: 8px; }
 .adm-panel { background: var(--a-surface); border: 1px solid var(--a-line); border-radius: 10px; }
+/* Something is waiting: gold in both themes, so its contents use the light theme's dark text and white buttons. */
+.adm .adm-panel.is-highlight {
+  --a-surface: #FFFFFF;
+  --a-hover: #FDF6D8;
+  --a-text: #441401;
+  --a-muted: #5C2A14;
+  --a-line: #B89C22;
+  --a-control: #441401;
+  --a-focus: #441401;
+  background: #DDC03C;
+  color: var(--a-text);
+}
 .adm-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px 10px; }
 .adm-panel-head h2 { font-size: 17px; font-weight: 800; line-height: 24px; }
 .adm-panel-head a, .adm-results a { font-weight: 700; text-underline-offset: 3px; }
