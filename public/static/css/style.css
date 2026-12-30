@@ -921,7 +921,7 @@ article.blog-post { padding-top: 25px; }
 /* Phones: a wide table scrolls inside its own box, so the page itself never slides sideways. */
 @media (max-width: 900px) {
   .blog-post .blog-body div:has(> table) { overflow-x: auto; }
-  .blog-post .blog-body > table { display: block; max-width: 100%; overflow-x: auto; }
+  .blog-post .blog-body > table { display: block; max-width: 100%; overflow-x: auto; border: 0 !important; } /* the cells keep their own lines */
 }
 /* Desktop reading column: 800px, or most of the window on small laptops, so tables fit. Same as Totally Gone Bananas. */
 @media (min-width: 901px) {
