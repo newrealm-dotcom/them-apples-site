@@ -918,6 +918,11 @@ article.blog-post { padding-top: 25px; }
   html:not(.header-scrolled) :is(body:has(.faves-cover), body:has(article.blog-post > .blog-hero > img)) .top-sign-in { background: var(--surface); border: 2.5px solid var(--text); border-radius: 999px; padding: .45rem .9rem; box-shadow: 3px 3px 0 var(--text); }
 }
 
+/* Phones: a wide table scrolls inside its own box, so the page itself never slides sideways. */
+@media (max-width: 900px) {
+  .blog-post .blog-body div:has(> table) { overflow-x: auto; }
+  .blog-post .blog-body > table { display: block; max-width: 100%; overflow-x: auto; }
+}
 /* Desktop reading column: 800px, or most of the window on small laptops, so tables fit. Same as Totally Gone Bananas. */
 @media (min-width: 901px) {
   .blog-post .page-head h1 { font-size: clamp(1.6125rem, 3.45vw, 2.5125rem); }
