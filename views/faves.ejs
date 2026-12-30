@@ -1,42 +1,47 @@
 <%- include('partials/head') %>
+<div class="faves-top">
+  <header class="faves-cover">
+    <div class="faves-cover-copy">
+      <h1><span>Our</span> <span>Faves</span></h1>
+      <p>Apple-inspired tools, treats, reads and little luxuries we actually like.</p>
+      <% if (featured) { %><a class="btn btn-red" href="#faves-feed">Browse the picks</a><% } %>
+    </div>
+    <img class="faves-cover-mascot" src="<%= heroImage.src %>" alt="" width="<%= heroImage.w %>" height="<%= heroImage.h %>" fetchpriority="high">
+    <% if (featured) { %>
+    <div class="faves-cover-photo">
+      <% if (featured.cover) { %><img src="<%= featured.cover %>" alt="" width="1920" height="1080" fetchpriority="high"><% } else { %><span class="faves-media-ph"></span><% } %>
+    </div>
+    <div class="faves-cover-pick">
+      <p>Start here</p>
+      <h2><a href="/blog/<%= featured.slug %>"><%= featured.title %></a></h2>
+      <span class="btn btn-red btn-small" aria-hidden="true">Read the story</span>
+    </div>
+    <% } %>
+  </header>
+  <% if (strip.length) { %>
+  <ul class="faves-strip">
+    <% strip.forEach(function(p){ %>
+    <li><a href="/blog/<%= p.slug %>">
+      <% if (p.cover) { %><img src="<%= p.cover %>" alt="" width="320" height="320" loading="lazy"><% } else { %><span class="faves-media-ph"></span><% } %>
+      <span class="faves-strip-title"><%= p.shortTitle %></span>
+    </a></li>
+    <% }) %>
+  </ul>
+  <% } %>
+</div>
 <script>(function(){try{if(window.matchMedia('(max-width: 900px)').matches){document.documentElement.setAttribute('data-faves-mobile','')}}catch(e){}})();</script>
 <div class="wrap our-faves-page">
-  <header class="faves-hero">
-    <div class="faves-hero-copy">
-      <p class="blog-archive-kicker">Hand-picked</p>
-      <h1>Our Faves</h1>
-      <p class="lede">Apple-inspired things we actually like: tools, treats, reads and little luxuries, all in one place.</p>
-      <% if (featured) { %><a class="btn btn-red faves-hero-browse" href="#faves-feed">Browse the picks</a><% } %>
-    </div>
-    <div class="faves-hero-mascot">
-      <img src="<%= heroImage %>" alt="" width="675" height="625" fetchpriority="high">
-    </div>
-  </header>
-
   <% if (!featured) { %>
     <div class="empty"><p>No favorites yet. Check back soon.</p></div>
   <% } else { %>
   <div id="faves-feed">
-    <div class="faves-feed" data-faves-feed data-offset="<%= nextOffset %>" data-total="<%= total %>" data-skip="<%= featuredId %>" data-next-index="<%= tiles.length + 2 %>">
-      <article class="faves-spot">
-        <a href="/blog/<%= featured.slug %>" class="faves-spot-media" tabindex="-1" aria-label="<%= featured.title %>">
-          <% if (featured.cover) { %><img src="<%= featured.cover %>" alt="" width="1200" height="900" fetchpriority="high"><% } else { %><span class="faves-media-ph"></span><% } %>
-        </a>
-        <div class="faves-spot-copy">
-          <p class="faves-spot-index" aria-hidden="true">01</p>
-          <p class="faves-spot-label">Start here</p>
-          <% if (featured.topic) { %><p class="blog-card-topic"><%= featured.topic %></p><% } %>
-          <h2><a href="/blog/<%= featured.slug %>"><%= featured.title %></a></h2>
-          <% if (featured.excerpt) { %><p class="faves-spot-excerpt"><%= featured.excerpt %></p><% } %>
-          <a class="btn btn-red blog-read-cta" href="/blog/<%= featured.slug %>">Read the story</a>
-        </div>
-      </article>
+    <div class="faves-feed" data-faves-feed data-offset="<%= nextOffset %>" data-total="<%= total %>" data-skip="<%= featuredId %>">
       <ul class="faves-grid">
-        <% tiles.forEach(function(p, i){ var n = String(i + 2).padStart(2, '0'); %>
-        <li class="faves-tile">
+        <% tiles.forEach(function(p, i){ %>
+        <li class="faves-tile"<%- i < strip.length ? ' data-strip' : '' %>>
           <a href="/blog/<%= p.slug %>" class="faves-tile-media" tabindex="-1" aria-label="<%= p.title %>">
             <% if (p.cover) { %><img src="<%= p.cover %>" alt="" width="800" height="600" loading="lazy"><% } else { %><span class="faves-media-ph"></span><% } %>
-            <span class="faves-tile-index" aria-hidden="true"><%= n %></span>
+            <span class="faves-tile-index" aria-hidden="true"></span>
           </a>
           <div class="faves-tile-copy">
             <% if (p.topic) { %><p class="blog-card-topic"><%= p.topic %></p><% } %>

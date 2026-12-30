@@ -394,9 +394,8 @@ app.get('/blog', async (req, res) => {
   res.locals.blogCategories = blogMenuCategories();
   const f = blogFilters(req.query, { excludeFaves: true });
   const filtered = Boolean(f.category || f.date || f.tag);
-  const fetchCount = filtered ? BLOG_FIRST_GRID : BLOG_CAROUSEL + BLOG_FIRST_GRID;
   const [posts, countRow] = await Promise.all([
-    all(`SELECT * FROM posts WHERE ${f.where} ORDER BY created_at DESC LIMIT ${fetchCount}`, ...f.args),
+    all(`SELECT * FROM posts WHERE ${f.where} ORDER BY created_at DESC LIMIT ${BLOG_FIRST_GRID}`, ...f.args),
     get(`SELECT COUNT(*)::int AS n FROM posts WHERE ${f.where}`, ...f.args)
   ]);
   const total = countRow ? Number(countRow.n) : 0;
@@ -409,7 +408,7 @@ app.get('/blog', async (req, res) => {
   else if (f.tag) { heading = `Tagged “${f.tag}”`; lede = `Posts marked with the ${f.tag} tag.`; }
   const cards = posts.map(blogCard);
   const carousel = filtered ? [] : cards.slice(0, Math.min(BLOG_CAROUSEL, cards.length));
-  const grid = cards.slice(carousel.length);
+  const grid = cards; // every story is listed, including the ones in the carousel
   const hero = BLOG_HEROES[Math.floor(Math.random() * BLOG_HEROES.length)]; // a different mascot on each load
   res.set('Cache-Control', 'no-store');
   res.render('blog', {
@@ -493,7 +492,13 @@ app.post('/blog/:slug/comments', async (req, res) => {
 
 // ---------- Our Faves: blog posts in the "Our Faves" category (works like Totally Gone Bananas) ----------
 const FAVES_CATEGORY = 'our-faves';
-const FAVES_FIRST = 30; // featured post, then 10 rows of 3
+const FAVES_FIRST = 30; // cover post, then 10 rows of 3
+const FAVES_STRIP = 4;  // picks in the row under the cover on phones
+// a different mascot on each load
+const FAVES_HEROES = [[481, 442], [564, 501], [527, 431], [629, 417], [549, 534]]
+  .map(([w, h], i) => ({ src: `/static/img/faves-cover-0${i + 1}.webp`, w, h }));
+// "Apple Candle Guide: How to Pick One" reads as "Apple Candle Guide" in the small strip cards
+const shortTitle = t => { const lead = String(t).split(': ')[0]; return lead.length >= 8 ? lead : t; };
 // topic label for a fave: its first category other than Our Faves
 const faveCard = p => {
   const slug = [p.category, ...String(p.categories || '').split(',')].map(c => c && c.trim()).find(c => c && c !== FAVES_CATEGORY);
@@ -508,12 +513,13 @@ app.get('/our-faves', async (req, res) => {
   ]);
   const inBatch = !featured || rows.some(r => r.id === featured.id);
   const batch = inBatch ? rows : rows.slice(0, FAVES_FIRST);
+  const tiles = batch.filter(r => !featured || r.id !== featured.id).map(faveCard);
   res.set('Cache-Control', 'no-store');
   res.render('faves', {
     title: 'Our Faves', description: 'Hand-picked apple favorites from How You Like Them Apples.',
-    heroImage: `/static/img/faves-0${1 + Math.floor(Math.random() * 5)}.webp`, // a different mascot on each load
+    heroImage: FAVES_HEROES[Math.floor(Math.random() * FAVES_HEROES.length)],
     featured: featured ? faveCard(featured) : null,
-    tiles: batch.filter(r => !featured || r.id !== featured.id).map(faveCard),
+    tiles, strip: tiles.slice(0, FAVES_STRIP).map(p => ({ ...p, shortTitle: shortTitle(p.title) })),
     total: countRow ? Number(countRow.n) : 0, nextOffset: batch.length, featuredId: featured ? featured.id : 0
   });
 });

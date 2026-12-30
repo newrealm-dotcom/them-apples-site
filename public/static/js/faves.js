@@ -14,20 +14,19 @@
   const skip = feed.dataset.skip || '0';
   let offset = parseInt(feed.dataset.offset, 10) || 0;
   let hasMore = offset < (parseInt(feed.dataset.total, 10) || 0);
-  let nextIndex = parseInt(feed.dataset.nextIndex, 10) || 2;
   let loading = false, scrollMode = false, io = null;
   let sawDesktop = !MOBILE_QUERY.matches, mobileShown = 0;
   const isMobile = () => MOBILE_QUERY.matches;
   const pagingOneByOne = () => isMobile() && !sawDesktop;
-  const tiles = () => [...grid.children];
+  // phones show the first few picks in the strip under the cover instead, so they leave the grid there
+  const tiles = () => [...grid.children].filter(t => !(isMobile() && t.hasAttribute('data-strip')));
   const seen = new Set([...grid.querySelectorAll('.faves-tile-copy h2 a')].map(a => a.getAttribute('href')));
 
   const tileHtml = p => {
     const href = '/blog/' + encodeURIComponent(p.slug);
-    const n = String(nextIndex++).padStart(2, '0');
     return `<li class="faves-tile"><a href="${href}" class="faves-tile-media" tabindex="-1" aria-label="${esc(p.title)}">` +
       (p.cover ? `<img src="${esc(p.cover)}" alt="" width="800" height="600" loading="lazy">` : '<span class="faves-media-ph"></span>') +
-      `<span class="faves-tile-index" aria-hidden="true">${n}</span></a><div class="faves-tile-copy">` +
+      `<span class="faves-tile-index" aria-hidden="true"></span></a><div class="faves-tile-copy">` +
       (p.topic ? `<p class="blog-card-topic">${esc(p.topic)}</p>` : '') +
       `<h2><a href="${href}">${esc(p.title)}</a></h2><a class="blog-card-read" href="${href}">Read</a></div></li>`;
   };
@@ -62,6 +61,7 @@
     feed.classList.toggle('is-mobile-ready', mobile);
     if (mobile) document.documentElement.setAttribute('data-faves-mobile', '');
     else document.documentElement.removeAttribute('data-faves-mobile');
+    grid.querySelectorAll('[data-strip]').forEach(t => { t.hidden = mobile; });
     tiles().forEach((t, i) => { t.hidden = pagingOneByOne() && i >= mobileShown; });
     if (moreWrap) moreWrap.hidden = mobile || scrollMode || !hasMore;
     if (io) { io.disconnect(); io = null; }
