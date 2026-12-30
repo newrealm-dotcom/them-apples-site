@@ -461,7 +461,7 @@ app.get('/blog/:slug', async (req, res) => {
     title: post.seo_title || post.title, description: post.meta_description || post.excerpt, post, commentSent,
     tags: (post.tags || '').split(',').map(t => t.trim()).filter(Boolean),
     headJson: headJsonScript(post.head_json), scheduled: new Date(post.created_at) > new Date(),
-    bodyHtml: renderPostBody(post.body),
+    bodyHtml: renderPostBody(post.body).replace(/<table\b/g, '<div class="table-scroll"><table').replace(/<\/table>/g, '</table></div>'),
     dateLabel: longDate(post.created_at), dateHref: '/blog?date=' + easternDateKey(post.created_at),
     topic: (BLOG_CATEGORIES.find(c => c.slug === post.category) || null),
     comments: comments.map(c => ({ ...c, when: longDate(c.created_at) })),

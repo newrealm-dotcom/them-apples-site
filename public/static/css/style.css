@@ -918,11 +918,9 @@ article.blog-post { padding-top: 25px; }
   html:not(.header-scrolled) :is(body:has(.faves-cover), body:has(article.blog-post > .blog-hero > img)) .top-sign-in { background: var(--surface); border: 2.5px solid var(--text); border-radius: 999px; padding: .45rem .9rem; box-shadow: 3px 3px 0 var(--text); }
 }
 
-/* Phones: a wide table scrolls inside its own box, so the page itself never slides sideways. */
-@media (max-width: 900px) {
-  .blog-post .blog-body div:has(> table) { overflow-x: auto; }
-  .blog-post .blog-body > table { display: block; max-width: 100%; overflow-x: auto; border: 0 !important; } /* the cells keep their own lines */
-}
+/* Tables fill the column. One too wide for the screen scrolls in its own box, so the page never slides sideways. */
+.blog-post .blog-body table { width: 100%; }
+.blog-post .blog-body .table-scroll { overflow-x: auto; }
 /* Desktop reading column: 800px, or most of the window on small laptops, so tables fit. Same as Totally Gone Bananas. */
 @media (min-width: 901px) {
   .blog-post .page-head h1 { font-size: clamp(1.6125rem, 3.45vw, 2.5125rem); }
@@ -1186,6 +1184,10 @@ article.blog-post { padding-top: 25px; }
 .faves-cover-pick h2 a:focus-visible { outline: none; }
 .faves-cover-pick:has(a:focus-visible) { outline: 3px solid var(--orange); outline-offset: 5px; }
 .faves-cover-pick:hover .btn { box-shadow: 5px 5px 0 var(--line); transform: translate(-1px, -1px); }
+/* The whole card is the link. The hover nudge lifts this label above it, so let clicks pass through. */
+.faves-cover-pick .btn { pointer-events: none; }
+/* "Browse the picks" stops below the sticky header. */
+#faves-feed { scroll-margin-top: 8.5rem; }
 .faves-strip {
   display: flex;
   gap: .9rem;
