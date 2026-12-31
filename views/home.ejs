@@ -55,22 +55,6 @@
 </section>
 <% } %>
 
-<% if (rotd) { %>
-<section class="rotd-section" aria-labelledby="rotd-h">
-  <div class="wrap">
-    <article class="home-rotd">
-      <a class="home-rotd-img" href="/recipes/<%= rotd.slug %>" tabindex="-1" aria-hidden="true"><%- include('partials/art', { r: rotd }) %></a>
-      <div>
-        <p class="home-rotd-kicker">Recipe of the day</p>
-        <h2 id="rotd-h"><%= rotd.title %></h2>
-        <% if (rotd.description) { %><p><%= rotd.description %></p><% } %>
-        <a class="btn home-rotd-btn" href="/recipes/<%= rotd.slug %>">See the recipe</a>
-      </div>
-    </article>
-  </div>
-</section>
-<% } %>
-
 <section class="wrap section home-blog" aria-labelledby="home-blog-h">
   <div class="home-blog-head">
     <div>
@@ -97,6 +81,22 @@
   </ul>
   <% } %>
 </section>
+
+<% if (rotd) { %>
+<section class="rotd-section" aria-labelledby="rotd-h">
+  <div class="wrap">
+    <article class="home-rotd">
+      <a class="home-rotd-img" href="/recipes/<%= rotd.slug %>" tabindex="-1" aria-hidden="true"><%- include('partials/art', { r: rotd }) %></a>
+      <div>
+        <p class="home-rotd-kicker">Recipe of the day</p>
+        <h2 id="rotd-h"><%= rotd.title %></h2>
+        <% if (rotd.description) { %><p><%= rotd.description %></p><% } %>
+        <a class="btn home-rotd-btn" href="/recipes/<%= rotd.slug %>">See the recipe</a>
+      </div>
+    </article>
+  </div>
+</section>
+<% } %>
 
 <section class="wrap section home-seo" aria-labelledby="home-seo-h">
   <div class="home-seo-card">

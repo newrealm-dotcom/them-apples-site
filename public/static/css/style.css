@@ -1444,6 +1444,7 @@ article.blog-post { padding-top: 25px; }
 
 /* "why" card */
 .home-seo { padding-top: 0; }
+.rotd-section + .home-seo { padding-top: 48px; }
 .home-seo-card { border: 3px solid var(--line); border-radius: 24px; background: var(--surface); box-shadow: 7px 7px 0 var(--line); padding: clamp(1.2rem, 3vw, 2rem); }
 .home-seo-kicker { margin: 0 0 .35rem; font-size: .95rem; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; color: var(--red-dark); }
 [data-theme="dark"] .home-seo-kicker { color: var(--orange); }
