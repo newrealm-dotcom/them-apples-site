@@ -5,6 +5,9 @@
   <% Object.keys(def.filters).forEach(function (name) { var f = def.filters[name]; %>
     <div class="adm-select"><select name="<%= name %>" aria-label="<%= f.label %>"><option value=""><%= f.all %></option><% Object.keys(f.options).forEach(function (v) { %><option value="<%= v %>"<%= p.filters[name] === v ? ' selected' : '' %>><%= f.options[v] %></option><% }) %></select><%- ui.icon('down', 16) %></div>
   <% }) %>
+  <% if (list.sizes) { %>
+    <div class="adm-select"><select name="show" aria-label="<%= def.noun.charAt(0).toUpperCase() + def.noun.slice(1) %>s per page"><% list.sizes.forEach(function (s) { %><option value="<%= s.value %>"<%= s.on ? ' selected' : '' %>><%= s.label %></option><% }) %></select><%- ui.icon('down', 16) %></div>
+  <% } %>
   <% Object.entries(list.keep).forEach(function (k) { %><input type="hidden" name="<%= k[0] %>" value="<%= k[1] %>"><% }) %>
   <button type="submit" class="sr">Search</button>
 </form>

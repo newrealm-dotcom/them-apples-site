@@ -786,7 +786,7 @@ html[data-theme="dark"] .adm-choice input { accent-color: var(--a-accent); }
   .adm-feed li > div > a { margin-bottom: -10px; }
 
   .adm-search { flex: 1 0 100%; }
-  .adm-select { flex: 1 1 0; }
+  .adm-select { flex: 1 1 140px; }
   .adm-filters input[type="search"], .adm-select select, .adm-input { min-height: 44px; font-size: 16px; }
   .adm-two { grid-template-columns: minmax(0, 1fr); }
   .adm-review > header { grid-template-columns: minmax(0, 1fr); }
