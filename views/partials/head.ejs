@@ -88,6 +88,7 @@
         <div class="mobile-nav-actions">
           <% if (!user) { %><a class="btn btn-ghost" href="<%= hasAccount ? '/login' : '/login?intent=join' %>"><%= hasAccount ? 'Sign in' : 'Join' %></a><% } %>
           <a class="btn btn-red" href="/recipes/new" data-track="Add a recipe">Add a recipe</a>
+          <a class="btn listen-now" href="https://open.spotify.com/show/5coIouTgjoSUII15YMymVv?si=bXK7iUjQSuWxwz1GZ6NoDg" target="_blank" rel="noopener noreferrer" aria-label="Listen Now on Spotify (opens in a new window)"><svg class="listen-now-mic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21H8v2h8v-2h-3v-3.08A7 7 0 0 0 19 11h-2Z"/></svg><span class="listen-now-label">Listen Now</span></a>
         </div>
       </div>
     </div>
@@ -102,6 +103,7 @@
       </details>
       <a href="https://store.howyoulikethemapples.com/" target="_blank" rel="noopener">Merch</a>
       <a href="/about"<%- cur('/about', true) %>>About</a>
+      <a class="btn btn-small listen-now" href="https://open.spotify.com/show/5coIouTgjoSUII15YMymVv?si=bXK7iUjQSuWxwz1GZ6NoDg" target="_blank" rel="noopener noreferrer" aria-label="Listen Now on Spotify (opens in a new window)"><svg class="listen-now-mic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21H8v2h8v-2h-3v-3.08A7 7 0 0 0 19 11h-2Z"/></svg><span class="listen-now-label">Listen Now</span></a>
     </nav>
     <a class="brand" href="/" aria-label="How You Like Them Apples, home"><img class="brand-logo-default" src="/static/img/logo.png" alt="" width="168" height="168"><img class="brand-logo-scroll" src="/static/img/sticky-logo.webp" alt="" width="95" height="95"></a>
     <div class="top-end">

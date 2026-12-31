@@ -110,6 +110,21 @@ html.header-scrolled .site-header + * { border-top-width: var(--hdr-shrink); }
 .top-more-menu a:hover { background: var(--bg); }
 .top-nav a:hover, .top-nav a:focus-visible, .top-nav a[aria-current="page"],
 .top-more-summary:hover, .top-more-summary:focus-visible, .top-more[data-active="true"] .top-more-summary { color: var(--red); text-decoration: underline; text-underline-offset: 4px; }
+/* Listen Now: gold Spotify button after the menu links, and in the mobile drawer (like Bananas) */
+.btn.listen-now, .btn.listen-now:hover, .btn.listen-now:focus-visible { background: var(--gold); color: var(--brown) !important; text-decoration: none; }
+.btn.listen-now { border: 2.5px solid var(--text); box-shadow: 3px 3px 0 var(--text); }
+.btn.listen-now:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--text); }
+.btn.listen-now:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--text); }
+.listen-now-mic { flex: 0 0 auto; animation: listen-mic-flash 1s steps(2, end) infinite; }
+@keyframes listen-mic-flash { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .listen-now-mic { animation: none; } }
+/* smaller desktops: closer links, then just the mic, so the logo stays centered */
+@media (min-width: 1024px) and (max-width: 1399px) { .top-nav { gap: .85rem; } }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .top-nav .btn.listen-now { width: 38px; height: 38px; padding: 0; justify-content: center; box-sizing: border-box; }
+  .top-nav .listen-now-label { display: none; }
+}
+@media (min-width: 1024px) and (max-width: 1149px) { .top-nav { gap: .65rem; } }
 .top-end { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: .6rem; min-width: 0; }
 .theme-toggle { display: inline-flex; align-items: center; gap: .45rem; flex-shrink: 0; padding: .35rem .6rem .35rem .4rem; border: 2.5px solid var(--text); border-radius: 999px; background: var(--surface); color: var(--text); font: 800 .78rem var(--font); cursor: pointer; box-shadow: 3px 3px 0 var(--text); }
 .theme-toggle:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--text); }
@@ -139,7 +154,7 @@ html.header-scrolled .site-header + * { border-top-width: var(--hdr-shrink); }
 .mobile-nav.is-open .hamburger-lines i:nth-child(2) { opacity: 0; }
 .mobile-nav.is-open .hamburger-lines i:nth-child(3) { transform: translateY(-11px) rotate(-45deg); }
 .mobile-nav-backdrop { position: fixed; inset: 0; z-index: 84; background: rgba(68, 20, 1, .35); }
-.mobile-nav-panel { position: fixed; top: 0; left: 0; bottom: 0; width: min(78vw, 320px); z-index: 85; display: flex; flex-direction: column; gap: 1.5rem; padding: 5rem 1.5rem 1.5rem; background: var(--bg); border-right: 3px solid var(--text); overflow-y: auto; }
+.mobile-nav-panel { position: fixed; top: 0; left: 0; bottom: 0; width: min(78vw, 320px); z-index: 85; display: flex; flex-direction: column; gap: 1.5rem; padding: 5rem 1.5rem 5.75rem; background: var(--bg); border-right: 3px solid var(--text); overflow-y: auto; }
 .mobile-nav-panel[hidden], .mobile-nav-backdrop[hidden] { display: none; }
 .mobile-nav-links { display: grid; gap: .15rem; justify-items: start; }
 .mobile-nav-links a { display: block; padding: .5rem 0; font-weight: 900; font-size: 1.15rem; text-decoration: none; text-transform: uppercase; letter-spacing: .04em; color: var(--text); }
