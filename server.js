@@ -44,7 +44,7 @@ if (MISSING.length) {
 <ul>${MISSING.map(m => `<li><b>${m}</b></li>`).join('')}</ul></body>`));
 }
 
-app.use(express.urlencoded({ extended: false, limit: '200kb' }));
+app.use(express.urlencoded({ extended: false, limit: '200kb', parameterLimit: 5100 })); // room for bulk actions on a long admin list
 app.use(express.json({ limit: '50kb' }));
 app.use(cookieSession({
   name: 'apples',

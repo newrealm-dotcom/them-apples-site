@@ -1,5 +1,7 @@
 // URL state for admin lists: search, filters, sorting and paging (same rules as the Totally Gone Bananas admin).
 const PER_PAGE = 25;
+// Larger page sizes, for lists marked `resizable`. Kept in the URL as "show".
+const PAGE_SIZES = ['50', '100', '200', 'all'];
 const STATUS_NAMES = { published: 'Published', pending: 'Pending', draft: 'Draft', rejected: 'Rejected' };
 const pickNames = keys => Object.fromEntries(keys.map(k => [k, STATUS_NAMES[k]]));
 
@@ -11,7 +13,7 @@ const postList = path => ({
 });
 const LISTS = {
   recipes: {
-    path: '/admin/recipes', noun: 'recipe', search: 'Search recipe titles',
+    path: '/admin/recipes', noun: 'recipe', search: 'Search recipe titles', resizable: true,
     sorts: { updated: { col: 'r.updated_at', dir: 'desc' }, title: { col: 'lower(r.title)', dir: 'asc' } },
     filters: {
       status: { label: 'Status', all: 'All statuses', options: STATUS_NAMES },
@@ -41,12 +43,14 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 function parseList(def, query) {
   const get = k => (typeof query[k] === 'string' ? query[k] : '');
   const sort = has(def.sorts, get('sort')) ? get('sort') : Object.keys(def.sorts)[0];
+  const show = def.resizable && PAGE_SIZES.includes(get('show')) ? get('show') : '';
   return {
     q: get('q').trim().slice(0, 100),
     filters: Object.fromEntries(Object.entries(def.filters).map(([name, f]) => [name, has(f.options, get(name)) ? get(name) : ''])),
     sort,
     dir: ['asc', 'desc'].includes(get('dir')) ? get('dir') : def.sorts[sort].dir,
     page: /^\d{1,6}$/.test(get('page')) ? Math.max(1, Number(get('page'))) : 1,
+    perPage: show === 'all' ? 'all' : Number(show || PER_PAGE),
   };
 }
 // only the sort settings that differ from the default
@@ -63,6 +67,7 @@ function listHref(def, params, change = {}) {
   if (next.q) qs.set('q', next.q);
   for (const name of Object.keys(def.filters)) if (next.filters[name]) qs.set(name, next.filters[name]);
   for (const [k, v] of Object.entries(sortParams(def, next))) qs.set(k, v);
+  if (next.perPage !== PER_PAGE) qs.set('show', String(next.perPage));
   if (next.page > 1) qs.set('page', String(next.page));
   const s = qs.toString();
   return def.path + (s ? `?${s}` : '');
@@ -70,4 +75,4 @@ function listHref(def, params, change = {}) {
 const isFiltered = p => !!(p.q || Object.values(p.filters).some(Boolean));
 const contains = q => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
 
-module.exports = { LISTS, PER_PAGE, parseList, sortParams, listHref, isFiltered, contains };
+module.exports = { LISTS, PER_PAGE, PAGE_SIZES, parseList, sortParams, listHref, isFiltered, contains };

@@ -3,7 +3,7 @@
 const { all, get, run, loadCategories, CATEGORIES, CATEGORY_NAME, BLOG_CATEGORIES, hydrateRecipe, splitList } = require('./db');
 const ga = require('./ga');
 const ui = require('./admin-ui');
-const { LISTS, PER_PAGE, parseList, sortParams, listHref, isFiltered, contains } = require('./admin-list');
+const { LISTS, PER_PAGE, PAGE_SIZES, parseList, sortParams, listHref, isFiltered, contains } = require('./admin-list');
 
 const RECIPE_STATUSES = ['published', 'draft', 'pending', 'rejected'];
 const POST_STATUSES = ['published', 'draft'];
@@ -41,7 +41,7 @@ module.exports = function mountAdmin(app, h) {
   });
 
   const view = (res, name, locals) => res.render(`admin/${name}`, locals);
-  const intIds = v => (Array.isArray(v) ? v : v ? [v] : []).map(x => parseInt(x, 10)).filter(Number.isInteger).slice(0, 500);
+  const intIds = v => (Array.isArray(v) ? v : v ? [v] : []).map(x => parseInt(x, 10)).filter(Number.isInteger).slice(0, 5000);
   // Forms send back the list address they came from, so filters and the page number survive an action.
   const backTo = (req, fallback) => { const b = String((req.body && req.body.back) || ''); return b === fallback || b.startsWith(fallback + '?') ? b : fallback; };
   // A row's own menu sends one=action|id; the bulk bar sends action plus the ticked ids.
@@ -56,12 +56,14 @@ module.exports = function mountAdmin(app, h) {
     const p = parseList(def, req.query);
     const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const total = (await get(`SELECT COUNT(*)::int AS n FROM ${from} ${w}`, ...params)).n;
-    const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+    const size = p.perPage === 'all' ? Math.max(1, total) : p.perPage;
+    const pages = Math.max(1, Math.ceil(total / size));
     p.page = Math.min(p.page, pages);
     const rows = await all(`SELECT ${select} FROM ${from} ${w} ORDER BY ${order || `${def.sorts[p.sort].col} ${p.dir === 'asc' ? 'ASC' : 'DESC'}`}, 1 LIMIT ? OFFSET ?`,
-      ...params, PER_PAGE, (p.page - 1) * PER_PAGE);
+      ...params, size, (p.page - 1) * size);
     return {
-      def, params: p, total, pages, page: p.page, rows, first: (p.page - 1) * PER_PAGE + 1, filtered: isFiltered(p), keep: sortParams(def, p),
+      def, params: p, total, pages, page: p.page, rows, first: (p.page - 1) * size + 1, filtered: isFiltered(p), keep: sortParams(def, p),
+      sizes: def.resizable ? ['', ...PAGE_SIZES].map(v => ({ value: v, label: `Show ${v || PER_PAGE}`, on: String(p.perPage) === (v || String(PER_PAGE)) })) : null,
       href: listHref(def, p, { page: p.page }), prevHref: listHref(def, p, { page: p.page - 1 }), nextHref: listHref(def, p, { page: p.page + 1 }),
       clearHref: listHref(def, p, { q: '', filters: {} }),
     };
