@@ -820,6 +820,23 @@ ol.rd-steps p { margin: .25rem 0 0; }
 .filter-pills-toggle[hidden] { display: none; }
 .filter-pills-toggle:hover { background: var(--gold); color: var(--brown); }
 .filter-pills-expand.is-expanded .filter-pills-toggle { margin-top: .35rem; }
+/* homepage hero categories: label, one row of pills, "more" toggle (like Bananas) */
+.hero-cats { display: flex; align-items: center; gap: .65rem; margin-top: 1.5rem; min-width: 0; width: 100%; }
+.hero-cats:has(.is-expanded) { align-items: flex-start; }
+.hero-cats-label { flex-shrink: 0; font-weight: 800; font-size: .95rem; }
+.hero-cats:has(.is-expanded) .hero-cats-label { padding-top: .6rem; }
+.hero-cat-list { display: flex; flex-wrap: wrap; gap: .55rem; }
+.hero-cat { display: inline-flex; align-items: center; flex-shrink: 0; min-height: 44px; box-sizing: border-box; padding: .35rem .9rem; border: 2.5px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: 3px 3px 0 var(--line); color: var(--text) !important; font-weight: 800; font-size: .92rem; text-decoration: none; transition: background .12s; }
+.hero-cat:hover, .hero-cat.is-active { background: var(--gold); color: var(--brown) !important; }
+.hero-cat.is-active { box-shadow: none; }
+.hero-cats .filter-pills-toggle { min-height: 42px; }
+@media (scripting: enabled) { .hero-cats .filter-pills-expand:not(.is-expanded) .filter-pills-body { max-height: 50px; } } /* no jump while the script loads */
+@media (max-width: 900px) {
+  .hero-cats, .hero-cats:has(.is-expanded), .hero-cats .filter-pills-expand { flex-direction: column; align-items: center; text-align: center; }
+  .hero-cats:has(.is-expanded) .hero-cats-label { padding-top: 0; }
+  .hero-cats .filter-pills-body { width: 100%; }
+  .hero-cat-list { justify-content: center; }
+}
 .blog-category-mobile { display: none; margin: 0 0 1rem; }
 .blog-category-mobile label { font-weight: 800; margin-bottom: 6px; display: block; }
 .blog-category-select { width: 100%; }

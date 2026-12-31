@@ -9,8 +9,19 @@
         <input id="hero-q" name="q" type="search" placeholder="Try “caramel”, “pie” or what’s in your fridge…">
         <button class="btn btn-red">Search</button>
       </form>
-      <div class="chips">
-        <% categories.forEach(function(c){ %><a class="chip" href="/recipes?category=<%= c.slug %>"><%= c.name %></a><% }) %>
+      <div class="hero-cats">
+        <span class="hero-cats-label">Categories:</span>
+        <div class="filter-pills-expand" data-more-pills>
+          <div class="filter-pills-body" id="hero-cat-pills">
+            <div class="filter-pills-content">
+              <nav class="hero-cat-list" aria-label="Recipe categories">
+                <a class="hero-cat is-active" href="/recipes">All</a>
+                <% categories.forEach(function(c){ %><a class="hero-cat" href="/recipes?category=<%= c.slug %>"><%= c.name %></a><% }) %>
+              </nav>
+            </div>
+          </div>
+          <button type="button" class="filter-pills-toggle" aria-expanded="false" aria-controls="hero-cat-pills" aria-label="Show more categories" hidden><span class="filter-pills-toggle-text" aria-hidden="true">more</span><span class="filter-pills-toggle-arrow" aria-hidden="true">▾</span></button>
+        </div>
       </div>
     </div>
     <img class="hero-mascot" src="/static/img/logo.png" alt="How You Like Them Apples mascot" width="420" height="420">
@@ -114,4 +125,5 @@
     </div>
   </div>
 </section>
+<script src="/static/js/pills.js" defer></script>
 <%- include('partials/foot') %>
