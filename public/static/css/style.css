@@ -510,7 +510,7 @@ html.header-scrolled .rf-toc { top: 92px; }
 @media (max-width: 420px) { .f-grid.two, .f-grid.four { grid-template-columns: 1fr; } }
 .rf-page { width: 100%; padding-left: 20px; padding-right: 20px; box-sizing: border-box; }
 
-/* homepage header: photo background on desktop with a blurred, faded wash behind the text (like Bananas) */
+/* homepage header: photo background on desktop with a faded wash behind the text (like Bananas) */
 @media (min-width: 1024px) {
   .hero {
     --hero-bg: url('/static/img/hero-bg.webp');
@@ -521,7 +521,6 @@ html.header-scrolled .rf-toc { top: 92px; }
   }
   .hero::before {
     content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
     background: linear-gradient(90deg, color-mix(in srgb, var(--cream) 94%, transparent) 0%, color-mix(in srgb, var(--cream) 72%, transparent) 36%, transparent 62%);
     -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 40%, transparent 66%); mask-image: linear-gradient(90deg, #000 0%, #000 40%, transparent 66%);
   }
