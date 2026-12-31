@@ -820,6 +820,18 @@ ol.rd-steps p { margin: .25rem 0 0; }
 .filter-pills-toggle[hidden] { display: none; }
 .filter-pills-toggle:hover { background: var(--gold); color: var(--brown); }
 .filter-pills-expand.is-expanded .filter-pills-toggle { margin-top: .35rem; }
+/* homepage hero search: pill box and gold button (like Bananas) */
+.hero-search { display: flex; gap: .65rem; align-items: stretch; margin: .85rem 0 .75rem; max-width: 38rem; }
+.hero-search input, .hero-search button { font: inherit; border: 3px solid var(--line); border-radius: 999px; box-shadow: 4px 4px 0 var(--line); }
+.hero-search input { flex: 1 1 auto; min-width: 0; background: var(--surface); color: var(--text); padding: .8rem 1rem; font-weight: 800; }
+.hero-search input::placeholder { color: color-mix(in srgb, var(--muted) 80%, transparent); opacity: 1; }
+.hero-search button { background: var(--gold); color: var(--brown); padding: .8rem 1.1rem; font-weight: 900; text-transform: uppercase; cursor: pointer; }
+.hero-search button:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--line); }
+.hero-search :is(input, button):focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+@media (max-width: 900px) {
+  .hero-search { flex-direction: column; width: 100%; margin: .75rem auto .65rem; }
+  .hero-search input, .hero-search button { width: 100%; }
+}
 /* homepage hero categories: label, one row of pills, "more" toggle (like Bananas) */
 .hero-cats { display: flex; align-items: center; gap: .65rem; margin-top: 1.5rem; min-width: 0; width: 100%; }
 .hero-cats:has(.is-expanded) { align-items: flex-start; }
